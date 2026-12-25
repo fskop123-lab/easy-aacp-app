@@ -53,7 +53,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          cd installer && python - <<'EOF'
+          cd app && python - <<'EOF'
           import easy_aacp as easy
           folder, version, note = easy.get_latest(print)
           print('DOWNLOADED', version, '-', note)
