@@ -41,6 +41,9 @@ More about each kind, and what exists for it: [Compatibility](docs/COMPATIBILITY
 2. Click **Install with a USB stick**, choose your screen, then the stick. The app downloads the software, writes it and checks it.
 3. In the car, do what the window says.
 
+**NBT: CarPlay does not open after the update?** Tick your phone once: hold **BACK**, press **OPTION**, then *Settings > Connections >
+Wired*. That is new in this version.
+
 **NBT owners with an ENET cable** can use the four steps on the left instead. That way needs SSH unlocked, and it can also check the
 car, go back to the version before and save logs.
 

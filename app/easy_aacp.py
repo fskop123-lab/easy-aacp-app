@@ -44,7 +44,7 @@ import usb_stick
 from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVEN, InstallError
 
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta1'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta2'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
 STICK_FILE = 'disable_aacp.txt'        # as valinet's loader looks for it (src/idrive/aa_loader.c), in these places:
@@ -1453,12 +1453,15 @@ class UsbStick:
          '- REMOTE_HMI and TERMINAL_UI have to be on in the coding, or nothing shows up.\n' + RISK,
          '- Ignition on, engine running or battery well charged. Stick in.\n'
          '- iDrive: Settings > Software update > Update software. Do not switch anything off.\n'
-         '- An error at the end does not have to mean it failed. Go on.\n'
-         '- Take the stick OUT. Hold the volume knob for about 30 seconds, until iDrive restarts.\n'
-         '- Leave it on for 3 minutes. Then plug in the phone, or hold BACK.'),
+         '- iDrive shows an error at the end. That is normal, the files are in the car by then.\n'
+         '- Take the stick OUT. Hold the volume knob for 30 to 60 seconds, until iDrive restarts.\n'
+         '- Leave the ignition on for 3 minutes. A box at the bottom counts down and turns green.\n'
+         '- Plug in the phone. If CarPlay does not open: hold BACK, press OPTION, then Settings > Connections > Wired, and '
+         'tick your phone. Once is enough.'),
         ('nbt-off', 'NBT: remove it again', '- Takes CarPlay / Android Auto off, with its settings.',
          '- Ignition on, stick in. iDrive: Settings > Software update > Update software.\n'
-         '- Take the stick OUT. Hold the volume knob for about 30 seconds, until iDrive restarts.'),
+         '- Take the stick OUT. Hold the volume knob for about 30 seconds, until iDrive restarts.\n'
+         '- An error at the end is normal here too.'),
         ('cic-carplay', 'CIC: check it, install or remove CarPlay',
          CIC_NEEDS + '- A menu opens in the car and says if your CIC is supported. Nothing is installed before you choose it.\n'
          '- CarPlay needs two Apple identity files that the project does not include, and this app has none either. Without '

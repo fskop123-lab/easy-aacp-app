@@ -30,7 +30,7 @@ One rule keeps this safe: **knowledge, download and writing to the car are separ
 
 Do not build the common frame before the second kind really comes. With one kind it would be guessing.
 
-## Done in 1.0-beta1
+## Done in 1.0-beta2
 
 - Four steps, one clear next step at any time, "Does it work in my car?", what is tested, get help
 - Newest release that fits by default, older ones in a list, test versions marked, SHA-256 check, download goes on after a break
@@ -41,7 +41,7 @@ Do not build the common frame before the second kind really comes. With one kind
 ## Phase 1: the NBT, solid (now)
 
 - [ ] Whole run on a real F10: connect, install, restart, back, uninstall. Then the emergency USB stick
-- [ ] Publish 1.0-beta1, collect reports
+- [ ] Publish 1.0-beta2, collect reports
 - [ ] Take over valinet's new installer (2026.12.24.150 and later) for the cable way: [UPDATING.md](UPDATING.md)
 - [ ] Error numbers people can search for and quote ("E12: the cable has no signal")
 - [ ] German texts

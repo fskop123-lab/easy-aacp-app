@@ -26,6 +26,7 @@ downloads the software of [valinet](https://github.com/valinet/nbt-aacp) (NBT), 
    signed: More info > Run anyway.
 2. **With a USB stick:** click **Install with a USB stick** and follow the window. No cable needed.
 3. **With the cable (NBT):** **Get newest version** at home, on Wi-Fi. Then in the car: ENET cable in, ignition on. Then **Find my car**, **Install**, **Restart iDrive**.
+   **CarPlay does not open afterwards?** Hold BACK, press OPTION, then Settings > Connections > Wired, and tick your phone once.
 4. Leave the ignition on and do not lock the car until the app says "Ready to use".
 
 **Something wrong?** "Back to previous version" returns to the version before, "Uninstall" takes CarPlay / Android Auto off the car again.
