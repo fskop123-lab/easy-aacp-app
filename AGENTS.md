@@ -1,0 +1,80 @@
+# For everybody who works on this repository, people and AI agents
+
+## What this is
+
+**Easy AACP** is a Windows app for BMW owners who are not technicians. It installs the CarPlay and Android Auto software of other
+projects: valinet's on the NBT (iDrive 4), wdijahah's and josemalm32's on the CIC (iDrive 3). It has none of that software in it:
+it downloads their releases. Improve the software in the car in their repositories, not here.
+
+| File | What |
+|---|---|
+| `app/easy_aacp.py` | The app: window, download, messages. `VERSION`, `NEWEST`, `INSTALLERS`, `TESTED` are at the top |
+| `app/cars.py` | Which head unit is it, does it work. Knowledge only |
+| `app/usb_stick.py` | Sticks for installing without the cable, NBT and CIC. Pinned releases |
+| `app/nbt_aa_installer_150.py` | valinet's installer of 2026.12.24.150, unchanged, only for its USB function |
+| `app/nbt_ssh_unlock.py` | The one-time SSH step, for "Unlock SSH (first time)" |
+| `app/check_upstream.py` | For the owner: is there a release of valinet the app cannot install |
+| `app/test_*.py` | Tests, all without a car |
+| `app/build_windows.ps1`, `build_mac.sh`, `easy.ico` | Building the app |
+| `RELEASE_NOTES.md` | Text of the next release |
+| `.github/workflows/windows-app.yml` | Tests, `.exe`, draft release |
+| `.github/workflows/upstream-watch.yml` | Weekly look at valinet's releases |
+| `README.md` | The front page |
+| `docs/` | [Compatibility](docs/COMPATIBILITY.md), [roadmap](docs/ROADMAP.md), [updating](docs/UPDATING.md) |
+
+## Rules
+
+**This software runs in real cars. A mistake can leave somebody with a dead screen.**
+
+1. **`app/nbt_aa_installer.py` stays byte for byte valinet's.** It is what writes to the car. It only changes by taking over a
+   newer one of his: [docs/UPDATING.md](docs/UPDATING.md). `test_easy_aacp.py` checks it.
+2. **Do not change `app/nbt_ssh_unlock.py`, or any command that is sent to the car,** without the
+   owner's clear yes for that change.
+3. **Nothing public without the owner's yes:** no push to a public branch, no release, no issue, no comment. Ask with what
+   changes and where it goes. A finished task, a green test or a reminder of a tool is not a yes.
+4. **Infotainment only,** on cars of the user or with the owner's permission. No ways around security locks, activation codes,
+   speed locks or theft protection, and no files, keys or certificates that belong to others.
+5. **Say what is proven.** "Tested" means on a real car or, for what needs no car, on real Windows. The pretend car of the tests does
+   not count. `TESTED` in `easy_aacp.py` and the table of the front page say the same (a test compares them).
+6. **Branches:** `main` is what people get. It may hold things not tried in a car yet, when it uses the original projects' own way
+   and says so. Own experiments (a new HUD display, for example) go into `experimental`.
+7. **No personal data** in code, commits, logs, pictures: VIN, names, e-mail addresses, street names, Wi-Fi names, passwords. The
+   app itself must not store or send any of it either. The reply of a BMW on the network contains the VIN: keep the address only.
+8. **Do not merge valinet's changes by the way.** That is a task of its own.
+
+## How the app is made
+
+- Python 3.8+, `tkinter`, and `paramiko` 3.x (version 4 cannot talk to the NBT any more). Nothing else.
+- Work happens in a thread (`App.work`). It talks to the window only through the queue that `App.pump` empties. Never touch a
+  widget from a thread.
+- Everything that goes wrong becomes one short title and one text that says **what it means for the car and what to do next**
+  (`Trouble`, `Stages`, the `left_...` functions). Only write what the order of the steps in `nbt_aa_installer.py` makes certain.
+- A download counts only after its SHA-256 fits. Releases that need another way to install are not offered.
+- Buttons that change the car are not blocked for people who know what they do. They explain and ask.
+- Colors in `UI`, sizes through `px()` (sharp at 100 to 200 %), and the window must fit 1366 x 768.
+- Texts for people without technical knowledge: short, the important word in bold, no jargon, no "simply".
+
+## Working on it
+
+```
+pip install "paramiko>=3.4,<4"
+cd app
+python easy_aacp.py                  the app
+python test_easy_aacp.py             download, install, errors, on a pretend car
+python test_nbt_ssh_unlock.py       the SSH step
+python test_companion.py            car check, versions, emergency stick, texts that must agree
+python test_window.py      the real window, clicked through. On Linux: xvfb-run -a python test_window.py
+```
+
+`test_window.py` takes names of parts, to run one of them or several next to each other.
+
+1. Run all four before and after. For a bug: first a test that shows it.
+2. Changed the window? Look at it, at 100 % and at 150 %.
+3. Changed what the app can do? Then `README.md`, `RELEASE_NOTES.md` too.
+4. Small commits that say what changes for the user. Read the whole diff once for personal data before anything goes out.
+
+## Words
+
+**NBT, CIC, NBT Evo**: generations of BMW head units, see [compatibility](docs/COMPATIBILITY.md). **ENET cable**: OBD plug
+to network plug. **Coding**: switching functions of the car with a tool like E-Sys. **Slot a / b**: the two places for a version on
+the car, one of them is running. **Proven**: a version that ran for 2 minutes. **Release**: valinet's, unless "of the app".

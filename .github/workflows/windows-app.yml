@@ -1,0 +1,157 @@
+# Build the unofficial Easy AACP (app/easy_aacp.py) as a Windows .exe and a cross-platform Python zip,
+# and upload them as artifacts you can download from the run. Pure Python (PyInstaller + paramiko): no QNX toolchain
+# and no secrets, so it needs nothing set up. It does NOT build the car software: the Easy AACP
+# downloads valinet's official release itself at runtime.
+# Started by hand with "draft" on, it also makes a DRAFT release with the .exe, for the tag v<VERSION of easy_aacp.py>:
+# nobody else sees it, and there is no tag, until the owner publishes it.
+name: windows-app
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - '.github/workflows/windows-app.yml'
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Also make a draft release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install paramiko and PyInstaller
+        run: python -m pip install --quiet pyinstaller "paramiko>=3.4,<4"
+
+      - name: Tests (no car)
+        shell: bash
+        run: |
+          python app/test_easy_aacp.py
+          python app/test_nbt_ssh_unlock.py
+          python app/test_companion.py
+
+      - name: Tests of the window (no car)
+        shell: bash
+        timeout-minutes: 10
+        run: python app/test_window.py
+
+      # valinet's page as it is today. Not a reason to stop: GitHub limits such requests from its own machines at times
+      - name: The real download
+        shell: bash
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          cd installer && python - <<'EOF'
+          import easy_aacp as easy
+          folder, version, note = easy.get_latest(print)
+          print('DOWNLOADED', version, '-', note)
+          print('KNOWN INSTALLER', not easy.newer_installer(folder))
+          print('OUTSIDE OUR FOLDERS', [f['target'] for f in easy.engine.load_manifest()['files']
+                                        if not f['target'].startswith(('{slot}/', easy.RT_DIR, easy.engine.PLUGIN_DIR))])
+          import os, pathlib, tempfile, usb_stick
+          easy.check_stick = lambda drive: (pathlib.Path(drive), os.listdir(drive))
+          for kind in ('nbt', 'nbt-off', 'cic-carplay', 'cic-android', 'cic-android-off'):
+              place = pathlib.Path(tempfile.mkdtemp())
+              easy.make_stick(kind, place, print)
+              print('STICK', kind, sorted((str(p.relative_to(place)), p.stat().st_size) for p in place.rglob('*') if p.is_file()))
+          print('NBT RELEASE', [(p.name, easy.newer_installer(p)) for p in easy.cache_dir().glob('v*150*')])
+          print('LIST', [r['tag_name'] for r in easy.list_releases()][:6])
+          EOF
+
+      - name: Build the Windows .exe
+        shell: pwsh
+        run: ./app/build_windows.ps1 -Python (Get-Command python).Source
+
+      # the finished .exe, as somebody gets it: does it start, and what does it look like on Windows?
+      - name: Start the .exe
+        shell: pwsh
+        run: |
+          $app = Start-Process app/dist/Easy-AACP.exe -PassThru
+          $log = "$env:LOCALAPPDATA\easy-aacp\session.log"
+          foreach ($i in 1..60) { Start-Sleep 1; if ((Test-Path $log) -and (Get-Process Easy-AACP -EA 0 | Where-Object MainWindowTitle)) { break } }
+          Start-Sleep 3
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD\on-windows.png")
+          $open = Get-Process Easy-AACP -EA 0 | Where-Object MainWindowTitle
+          "After $i seconds: '$($open.MainWindowTitle)'"
+          if (-not $open) { throw 'The .exe did not open its window' }
+          Get-Content $log
+          Get-Process Easy-AACP | Stop-Process
+
+      - name: Upload the picture
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: on-windows-${{ github.run_number }}
+          path: on-windows.png
+          if-no-files-found: ignore
+
+      # archive: false: the .exe itself, not a zip around it. For testing; people get it from the release page
+      - name: Upload the Windows .exe
+        uses: actions/upload-artifact@v7
+        with:
+          path: app/dist/Easy-AACP.exe
+          archive: false
+          if-no-files-found: error
+
+      - name: Package the Python version (any OS)
+        shell: bash
+        run: |
+          name="Easy-AACP-python"
+          mkdir -p "release/$name"
+          cp app/easy_aacp.py app/cars.py app/easy.ico app/nbt_aa_installer.py \
+             app/nbt_aa_installer_150.py app/usb_stick.py \
+             app/nbt_ssh_unlock.py app/requirements.txt README.md LICENSE LICENSE-GPL-3.0.txt NOTICE.md NOTICE-nbt-aacp.md "release/$name/"
+          (cd release && python -m zipfile -c "$name.zip" "$name")
+
+      - name: Upload the Python version
+        uses: actions/upload-artifact@v7
+        with:
+          name: Easy-AACP-python-${{ github.run_number }}
+          path: release/Easy-AACP-python.zip
+          if-no-files-found: error
+
+  draft-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8      # older ones cannot fetch the .exe, which is not in a zip
+        with:
+          path: built
+
+      - name: Draft release
+        run: |
+          version=$(sed -nE "s/^VERSION = '([0-9A-Za-z.-]+)'.*/\1/p" app/easy_aacp.py)
+          test -n "$version"
+          mkdir out
+          # -type f: each one is in a folder with the name of its artifact, so there is a folder Easy-AACP.exe too
+          find built -type f \( -name Easy-AACP.exe -o -name Easy-AACP-python.zip \) -exec cp -v {} out/ \;
+          (cd out && sha256sum Easy-AACP.exe Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # not marked as a pre-release, though it is a beta: GitHub leaves those out of releases/latest, where the
+          # download button of the front page points
+          gh release create "v$version" out/* --draft --latest --target "$GITHUB_SHA" \
+            --title "Easy AACP $version" --notes-file RELEASE_NOTES.md
