@@ -69,6 +69,8 @@ which one.
 - Android Auto: [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto), PolyForm Noncommercial
 - **Only the CIC with the wide screen** (8.8" or 10.2", option 609), called CIC HIGH there. Not the 6.5" one (606).
 - **Coding first:** `REMOTE_HMI`, and `SVS` for the voice. On an F30 with the ENET cable and a coding tool.
+- **"CIC Unsupported" in the menu of the CarPlay stick** (2026.12.16) also shows when only `REMOTE_HMI` is off. Several owners with
+  `B1107-501-1123S` had that, and it was fine after the coding. The file `INSTMENU.TXT` on the stick says which it is.
 - **CarPlay needs identity files that the project does not include or hand out.** Without them there is no CarPlay on a CIC. The
   Android Auto download comes with a certificate and key which, another author says, belong to a company. We do not give out,
   link to or help to find such files. This app writes a CIC stick only from the projects' own, unchanged

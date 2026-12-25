@@ -185,6 +185,10 @@ def test_usb():
     from test_easy_aacp import github
     check(hashlib.sha256(Path(usb.v150.__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
           == '9d9fa7dd40f3136033ea20a3b418ed54217e833fa5d283bd8e0c8e1620500ec0', 'usb: valinet\'s installer of .150 is unchanged')
+    says = {key: (before, after) for key, _, before, after in easy.UsbStick.WHAT}
+    check('REMOTE_HMI' in says['cic-carplay'][1].split('"Unsupported"?')[-1], 'usb cic: "Unsupported" points to the coding')
+    check('port 31' in says['nbt-off'][0] and '2026.12.24 or newer' in says['nbt-off'][0], 'usb nbt: what the uninstall stick takes along, and when it does nothing')
+    check('choose Reboot, under Settings or Advanced' in says['nbt'][1], 'usb nbt: a restart without the knob')
     real, easy.check_stick = easy.check_stick, lambda drive: (Path(drive), os.listdir(drive))
     cache, engine_dir = Path(tempfile.mkdtemp()), easy.engine.payload_dir
     new = lambda: Path(tempfile.mkdtemp(prefix='stick-'))

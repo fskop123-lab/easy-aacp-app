@@ -66,7 +66,7 @@ jobs:
               place = pathlib.Path(tempfile.mkdtemp())
               easy.make_stick(kind, place, print)
               print('STICK', kind, sorted((str(p.relative_to(place)), p.stat().st_size) for p in place.rglob('*') if p.is_file()))
-          print('NBT RELEASE', [(p.name, easy.newer_installer(p)) for p in easy.cache_dir().glob('v*150*')])
+          print('NBT RELEASE', [(p.name, easy.newer_installer(p)) for p in easy.cache_dir().glob(usb_stick.NBT_TAG)])
           print('LIST', [r['tag_name'] for r in easy.list_releases()][:6])
           EOF
 

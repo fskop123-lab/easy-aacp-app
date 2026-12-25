@@ -41,14 +41,14 @@ Do not build the common frame before the second kind really comes. With one kind
 ## Phase 1: the NBT, solid (now)
 
 - [ ] Whole run on a real F10: connect, install, restart, back, uninstall. Then the emergency USB stick
-- [ ] Publish 1.0-beta2, collect reports
+- [ ] Publish 1.0-beta3, collect reports
 - [ ] Take over valinet's new installer (2026.12.24.150 and later) for the cable way: [UPDATING.md](UPDATING.md)
 - [ ] Error numbers people can search for and quote ("E12: the cable has no signal")
 - [ ] German texts
 
 ## Phase 2: the NBT, simpler (needs tests in cars)
 
-- [ ] Install from a USB stick: built (`usb_stick.py`, release 2026.12.24.150 without SRM), now try it in a car
+- [ ] Install from a USB stick: built (`usb_stick.py`, release 2026.12.25.154 without SRM), now try it in a car
 - [ ] Without coding ("SRM"), as a marked experimental choice, not for software of 2012
 - [ ] Read-only recognition of the head unit over the ENET cable, as a second check next to the owner's answer
 

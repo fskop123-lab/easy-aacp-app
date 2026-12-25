@@ -66,7 +66,12 @@ car, go back to the version before and save logs.
 
 - **NBT:** a new version that does not start properly is left out at the next start, and the car uses the version before, if there
   is one.
-- **You want it gone:** the app makes a stick that removes it. For CarPlay on a CIC, the menu in the car has **Uninstall**.
+- **The CIC menu says "CIC Unsupported":** often only REMOTE_HMI is off in the coding. Turn it on, restart iDrive, look again.
+- **The volume knob does not restart the NBT:** if CarPlay was in the car before, hold **BACK**, press **OPTION**
+  and choose **Reboot**, under Settings or Advanced.
+- **You want it gone:** the app makes a stick that removes it. For CarPlay on a CIC, the menu in the car has **Uninstall**. On an NBT
+  that stick needs 2026.12.24 or newer in the car, and it can close SSH that was opened with a HU Tool file. For an update you do not
+  have to remove anything.
 - **Nothing shows up:** most often REMOTE_HMI is off in the coding.
 
 ## Help

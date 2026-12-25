@@ -59,6 +59,14 @@ State 25 December 2026: the app stops at **2026.12.14.48**. From .150 on:
 - SRM has no proven way back: the emergency stick is read by the same file whose loss would stop iDrive from starting. It also
   replaces a file that some SSH unlocks need (port 31).
 
+The app's NBT stick uses **2026.12.25.154** (`NBT_TAG` in `usb_stick.py`): bug fixes only, and the part of the installer that writes
+sticks is the same as in .150. Not tried in a car by us.
+
+**Uninstall of .150 and .154 deletes `/var/opt/sys/srm.cfg`, whoever made it.** SSH opened with a HU Tool file needs that file
+([valinet's discussion 294](https://github.com/valinet/nbt-aacp/discussions/294)). The project says it is fixed after .154: take the next release for the
+stick, then take the warning out of the app. The uninstall stick is only an order for the loader of .150 and later: older ones do not
+know it.
+
 Plan: take over the installer for the cable way first, test it on a car, then raise `NEWEST`. USB stick and SRM only after that,
 as a choice of their own, marked experimental, and SRM not for NBT software of 2012.
 
@@ -87,7 +95,7 @@ Looked at on 25 December 2026: **none is offered yet.**
 ## Publishing a version of the app
 
 1. Set `VERSION` in `app/easy_aacp.py`, update `RELEASE_NOTES.md`, and `TESTED` with the same lines in
-   `.github/README.md` (a test compares them).
+   `README.md` (a test compares them).
 2. Push. The **windows-app** action tests, builds and starts the `.exe` on Windows.
 3. Actions > windows-app > Run workflow, with **draft** on. It makes a draft release with the `.exe`, the Python version and
    `SHA256SUMS.txt`. Nobody else sees a draft.

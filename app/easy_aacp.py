@@ -44,7 +44,7 @@ import usb_stick
 from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVEN, InstallError
 
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta2'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta3'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
 STICK_FILE = 'disable_aacp.txt'        # as valinet's loader looks for it (src/idrive/aa_loader.c), in these places:
@@ -1454,11 +1454,18 @@ class UsbStick:
          '- Ignition on, engine running or battery well charged. Stick in.\n'
          '- iDrive: Settings > Software update > Update software. Do not switch anything off.\n'
          '- iDrive shows an error at the end. That is normal, the files are in the car by then.\n'
-         '- Take the stick OUT. Hold the volume knob for 30 to 60 seconds, until iDrive restarts.\n'
+         '- Take the stick OUT. Hold the volume knob for 30 to 60 seconds, until iDrive restarts. It does not? If CarPlay was in '
+         'the car before: hold BACK, press OPTION and choose Reboot, under Settings or Advanced.\n'
          '- Leave the ignition on for 3 minutes. A box at the bottom counts down and turns green.\n'
          '- Plug in the phone. If CarPlay does not open: hold BACK, press OPTION, then Settings > Connections > Wired, and '
          'tick your phone. Once is enough.'),
-        ('nbt-off', 'NBT: remove it again', '- Takes CarPlay / Android Auto off, with its settings.',
+        ('nbt-off', 'NBT: remove it again',
+         '- Takes CarPlay / Android Auto off, with its settings.\n'
+         '- Only want a newer version? Then you do not need this: install over the old one.\n'
+         '- It works only when 2026.12.24 or newer is in the car. With an older one it does nothing: use "Uninstall" with the '
+         'cable.\n'
+         '- SSH unlocked with a HU Tool file? This stick deletes that file from the car too, and port 31 can stay closed '
+         'after it. "Uninstall" with the cable leaves it alone.',
          '- Ignition on, stick in. iDrive: Settings > Software update > Update software.\n'
          '- Take the stick OUT. Hold the volume knob for about 30 seconds, until iDrive restarts.\n'
          '- An error at the end is normal here too.'),
@@ -1467,6 +1474,8 @@ class UsbStick:
          '- CarPlay needs two Apple identity files that the project does not include, and this app has none either. Without '
          'them CarPlay will not run.\n' + RISK,
          CIC + '- A menu opens. Read the top line: "CIC Supported" or "CIC Unsupported".\n'
+         '- "Unsupported"? Often only REMOTE_HMI is off in the coding. Turn it on with a coding tool, restart iDrive and look '
+         'again.\n'
          '- Only looking? Choose Close and take the stick out.\n'
          '- Else choose Install. Leave the stick in until the CIC has restarted by itself.\n'
          '- Then: Multimedia > Apple CarPlay. The same menu also has Uninstall.'),

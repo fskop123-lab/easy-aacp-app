@@ -29,6 +29,11 @@ downloads the software of [valinet](https://github.com/valinet/nbt-aacp) (NBT), 
    **CarPlay does not open afterwards?** Hold BACK, press OPTION, then Settings > Connections > Wired, and tick your phone once.
 4. Leave the ignition on and do not lock the car until the app says "Ready to use".
 
+**The CIC menu says "CIC Unsupported"?** Often only REMOTE_HMI is off in the coding. Turn it on, restart iDrive and look again.
+
+**NBT:** you do not have to remove an older version first. The stick that removes everything can also close SSH that was opened with a
+HU Tool file, and it does nothing when the version in the car is older than 2026.12.24.
+
 **Something wrong?** "Back to previous version" returns to the version before, "Uninstall" takes CarPlay / Android Auto off the car again.
 **Get help** copies the details for a question.
 

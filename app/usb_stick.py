@@ -1,6 +1,7 @@
 """Installing with a USB stick instead of the cable. This only writes files to a stick; the car does the rest.
 
-NBT: valinet's own function (nbt_aa_installer_150.py, his file of 2026.12.24.150, unchanged) writes UPD12345.BIN. In the car
+NBT: valinet's own function (nbt_aa_installer_150.py, his file of 2026.12.24.150, unchanged; the part for sticks is the same in
+.154) writes UPD12345.BIN with his release NBT_TAG. In the car
 Settings > Software update puts it on the head unit, and at the next start valinet's loader moves it into the slot that is not
 in use. Always without "SRM", his experimental way around the coding: that one has no proven way back.
 
@@ -15,7 +16,7 @@ from pathlib import Path, PurePosixPath
 
 import nbt_aa_installer_150 as v150
 
-NBT_TAG = 'v2026.12.24.150-31509936'        # the release that was looked at for this. Another one: read what changed first
+NBT_TAG = 'v2026.12.25.154-0d6c4616'        # the release that was looked at for this. Another one: read what changed first
 MARGIN = 5 * 1024 * 1024
 
 
