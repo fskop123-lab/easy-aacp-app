@@ -32,7 +32,8 @@ More about each kind, and what exists for it: [Compatibility](docs/COMPATIBILITY
 - A Windows computer
 - An empty **USB stick**: FAT32, 32 GB or less
 - A USB cable for the phone that carries data
-- Once per car: **REMOTE_HMI** turned on in the coding, on the NBT also **TERMINAL_UI**. This app cannot do that, a coding tool can
+- Once per car: **REMOTE_HMI** turned on in the coding. This app cannot do that, a coding tool can. Leave **TERMINAL_UI** as it is: it is
+  not needed, and turning it on gave some owners a black screen
 - For **CarPlay on a CIC**: two Apple identity files. The CIC project does not include them, and this app does not have them either
 
 ## Install

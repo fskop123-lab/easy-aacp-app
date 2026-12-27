@@ -9,7 +9,8 @@ downloads the software of [valinet](https://github.com/valinet/nbt-aacp) (NBT), 
   EntryNav. To check: Menu > Navigation > OPTION > Navigation system version. **NEXT** in the map name is an NBT, **PREMIUM** a
   CIC. The app's **Does it work in my car?** tells you more.
 - **This app has not installed on a real car yet,** with neither the stick nor the cable. The software it installs has.
-- Your car needs **REMOTE_HMI** (NBT: and **TERMINAL_UI**) coded on. For the cable also **SSH unlocked**. The app explains it
+- Your car needs **REMOTE_HMI** coded on. **Leave TERMINAL_UI as it is:** it is not needed, and turning it on gave some owners a black
+  screen. The app still tells you to turn it on, please ignore that. For the cable also **SSH unlocked**. The app explains it
   under "What do I need?". It cannot do the coding, and you bring your own unlock file.
 - **CarPlay on a CIC** also needs two Apple identity files. The project does not include them and this app does not have them.
 
