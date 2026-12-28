@@ -16,7 +16,7 @@ in it mean files of that project.
 
 ## For the CIC
 
-Not included here, and not offered in this version of the app ("coming soon"). They are the projects it is meant for:
+Not included here. The app downloads these when the user asks for them, unchanged, with their licenses in the package:
 
 - CarPlay: <https://github.com/wdijahah/bmw-cic-mmi>, GPL-3.0 with parts under PolyForm Noncommercial 1.0.0
 - Android Auto: <https://github.com/josemalm32/bmw-cic-androidauto>, PolyForm Noncommercial 1.0.0.

@@ -1,7 +1,7 @@
 # Roadmap
 
 Goal: a free, open-source app that makes the community's CarPlay and Android Auto projects usable for BMW owners who are not
-technicians. State: 28 December 2026. Dates are not promised.
+technicians. State: 25 December 2026. Dates are not promised.
 
 Rules for everything here:
 
@@ -36,34 +36,25 @@ Do not build the common frame before the second kind really comes. With one kind
 - Newest release that fits by default, older ones in a list, test versions marked, SHA-256 check, download goes on after a break
 - Says after an error what it means for the car, saves logs, back to previous version, uninstall
 - One `.exe`, nothing to unpack. Tells you when there is a newer version of the app
-- A regular look at valinet's releases
-
-## New in 1.0-beta4
-
-- The stick can take another version: paste a GitHub link of a project, a release or a file of a release, also a test build
-- NBT only. The CIC is "Coming soon" in the app
-- Get help also names the owner's TikTok
+- A weekly look at valinet's releases
 
 ## Phase 1: the NBT, solid (now)
 
-- [ ] Whole run on a real F10: connect, install, restart, back, uninstall
-- [ ] Publish 1.0-beta4, collect reports
+- [ ] Whole run on a real F10: connect, install, restart, back, uninstall. Then the emergency USB stick
+- [ ] Publish 1.0-beta3, collect reports
 - [ ] Take over valinet's new installer (2026.12.24.150 and later) for the cable way: [UPDATING.md](UPDATING.md)
 - [ ] Error numbers people can search for and quote ("E12: the cable has no signal")
 - [ ] German texts
 
 ## Phase 2: the NBT, simpler (needs tests in cars)
 
-- [ ] Install from a USB stick: built (`usb_stick.py`, valinet's newest release, without SRM), now try it in a car. On 28 December 2026
-      a stick made with `tools/old_version_stick.py` updated a 2013 F10 from 2026.12.13.40 to 2026.12.25.154, not one made with the app
-- [ ] Cars with a version from before 2026.12.24: the normal stick may do nothing. A method that worked in one car:
-      [discussion 426](https://github.com/valinet/nbt-aacp/discussions/426). Try it in more cars before it goes into the app
+- [ ] Install from a USB stick: built (`usb_stick.py`, release 2026.12.25.154 without SRM), now try it in a car
 - [ ] Without coding ("SRM"), as a marked experimental choice, not for software of 2012
 - [ ] Read-only recognition of the head unit over the ENET cable, as a second check next to the owner's answer
 
 ## Phase 3: the CIC (needs research and a car)
 
-Coming soon in the app, and switched off until then: it makes no CIC stick. No date. Still open:
+The app writes the projects' own sticks since 25 December 2026, nobody has tried that in a car. Still open:
 
 - [ ] Which exact CIC and software is in the test car (photo of the version page, wide or small screen)
 - [ ] May the needed identity files be used at all, and does an owner have a clean way to get them? If not, the CIC stays at
@@ -98,8 +89,8 @@ Order if this starts: more choices in our own page, then an own small page, and 
 
 | Idea | Why |
 |---|---|
-| Update valinet's installer automatically | It is what writes to the car. A person reads it first. The daily check only reports |
-| Releases of other people in the list | None passed the review yet: [UPDATING.md](UPDATING.md#releases-of-other-people). Who wants one pastes its link, and the app asks first |
+| Update valinet's installer automatically | It is what writes to the car. A person reads it first. The weekly check only reports |
+| Releases of other people in the list | None passed the review yet: [UPDATING.md](UPDATING.md#releases-of-other-people) |
 | Include the car software in the `.exe` | Bigger, sooner out of date, and more license duties. Downloading at the click with a SHA-256 check is cleaner |
 | A paid certificate against the Windows warning | About 10 US dollars a month, for private persons only in the USA and Canada, and the warning stays at first. Free signing for open source (SignPath) does not accept the PolyForm license |
 | Turn on the coding for the owner | Other tools do that, and it touches other units of the car |

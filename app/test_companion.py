@@ -1,6 +1,6 @@
 """What the Easy AACP knows and makes without a car: python app/test_companion.py   (needs paramiko)
 
-The compatibility answers (cars.py), a newer version of the app, what a USB stick has to be, the session log, and the check for
+The compatibility answers (cars.py), a newer version of the app, the emergency stick, the session log, and the check for
 new releases of valinet (check_upstream.py).
 """
 import hashlib
@@ -70,9 +70,9 @@ def test_app_versions():
 def test_stick():
     stick = Path(tempfile.mkdtemp(prefix='easy-stick-'))
     (stick / 'holiday.jpg').write_bytes(b'x')
-    check(fails(lambda: easy.check_stick(stick), 'That is a folder'), 'stick: a folder is refused')
-    check(fails(lambda: easy.check_stick(stick / 'gone'), 'cannot be opened'), 'stick: pulled out')
-    check(fails(lambda: easy.check_stick(Path(stick.anchor) if os.name != 'nt' else os.environ['SystemDrive'] + '\\'),
+    check(fails(lambda: easy.make_stop_stick(stick), 'That is a folder'), 'stick: a folder is refused')
+    check(fails(lambda: easy.make_stop_stick(stick / 'gone'), 'cannot be opened'), 'stick: pulled out')
+    check(fails(lambda: easy.make_stop_stick(Path(stick.anchor) if os.name != 'nt' else os.environ['SystemDrive'] + '\\'),
                 'drive of this computer'), 'stick: the drive of this computer is refused')
     if os.name == 'nt':
         check(easy.drive_kind(os.environ['SystemDrive'] + '\\') == (3, 'NTFS'), 'stick: Windows tells what a drive is')
@@ -81,18 +81,26 @@ def test_stick():
     try:
         for told, word in (((3, 'NTFS'), 'drive of this computer'), ((4, ''), 'network drive'), ((2, 'EXFAT'), 'needs FAT32'), ((2, 'NTFS'), 'needs FAT32')):
             easy.drive_kind = lambda drive, told=told: told
-            check(fails(lambda: easy.check_stick(stick), word), 'stick: refused, %s %s' % told)
+            check(fails(lambda: easy.make_stop_stick(stick), word) and not (stick / 'disable_aacp.txt').exists(), 'stick: refused, %s %s' % told)
         easy.drive_kind = lambda drive: (2, 'FAT32')
         listdir, os.listdir = os.listdir, lambda path: (_ for _ in ()).throw(PermissionError(13, 'no'))
         try:
-            check(fails(lambda: easy.check_stick(stick), 'could not be read'), 'stick: cannot be read')
+            check(fails(lambda: easy.make_stop_stick(stick), 'could not be read'), 'stick: cannot be read')
         finally:
             os.listdir = listdir
-        check(easy.check_stick(stick) == (stick, ['holiday.jpg']), 'stick: a FAT32 one is good, nothing on it is touched')
+        target = easy.make_stop_stick(stick)
+        check(target == stick / 'disable_aacp.txt' and target.is_file() and (stick / 'holiday.jpg').read_bytes() == b'x',
+              'stick: the file is on it, the rest untouched')
+        check(easy.make_stop_stick(stick) == target, 'stick: a second time does no harm')
+        (stick / 'upd12345.bin').write_bytes(b'x')
+        check(fails(lambda: easy.make_stop_stick(stick), 'update file'), 'stick: not one with an update file on it')
     finally:
         os.path.ismount, easy.drive_kind = real, kind
         if system:
             os.environ['SystemDrive'] = system
+    loader = HERE.parent / 'src' / 'idrive' / 'aa_loader.c'
+    if loader.is_file():
+        check('#define STICK "%s"' % easy.STICK_FILE in loader.read_text(encoding='utf-8'), 'stick: the name the loader looks for')
 
 
 def test_log():
@@ -129,8 +137,7 @@ def test_upstream():
     title, report = check_upstream.look(valinet('v2026.12.14.48-bbbb'))
     check(title is None and 'Nothing to do' in report, 'upstream: a release the app can install')
     title, report = check_upstream.look(valinet('v2027.1.5.1-cccc', script=b'new'))
-    check('stops at 2026.12.14.48' in title and 'v2027.1.5.1' in report and '**new**' in report and 'v2026.12.13.1' in report, 'upstream: a new installer needs a look')
-    check(check_upstream.look(valinet('v2027.1.6.1-cccc', script=b'newer'))[0] == title, 'upstream: the next release makes no second issue')
+    check('v2027.1.5.1' in title and '**new**' in report and 'v2026.12.13.1' in report, 'upstream: a new installer needs a look')
     title, report = check_upstream.look(valinet('v2027.1.5.1-cccc'))
     check(title and 'raising `NEWEST`' in report, 'upstream: only the number has to be raised')
     title, report = check_upstream.look(valinet('v2026.12.14.48-bbbb', extra='/var/opt/sys/srm.cfg'))
@@ -138,165 +145,6 @@ def test_upstream():
 
     title, report = check_upstream.look(valinet('v2027.1.6.1-dddd', manifest=False))
     check(title and 'packed in a new way' in title and 'v2026.12.13.1' in report, 'upstream: packed in a new way, said and no crash')
-
-
-def releases_page(*releases, broken=()):
-    """A stand-in for fetch(): (tag, zip, test version or not) on GitHub, newest first. .asked: what was downloaded.
-    broken: tags whose download breaks off."""
-    data = {tag: content for tag, content, _ in releases}
-
-    def fetch(url, *a):
-        entry = lambda tag, test: {'tag_name': tag, 'prerelease': test, 'assets': [{'name': 'NBT-%s-python.zip' % tag}]}
-        if url == easy.RELEASES:
-            return json.dumps([entry(tag, test) for tag, _, test in releases]).encode()
-        tag = url[len(easy.DOWNLOADS):].split('/')[0] if url.startswith(easy.DOWNLOADS) else url[len(easy.TAGGED):]
-        if url == easy.TAGGED + tag:
-            return json.dumps(entry(tag, False)).encode()
-        if url.endswith('SHA256SUMS.txt'):
-            return ('%s *NBT-%s-python.zip\n' % (hashlib.sha256(data[tag]).hexdigest(), tag)).encode()
-        if tag in broken:
-            raise ConnectionResetError('gone')
-        fetch.asked.append(tag)
-        return data[tag]
-    fetch.asked = []
-    return fetch
-
-
-def test_stick_release():
-    """Which release goes on an NBT stick: the newest normal one that makes sticks the way our copy does."""
-    import usb_stick as usb
-    ours = Path(usb.v150.__file__).read_bytes()
-    check(usb.stick_code(ours) == usb.STICK_CODE, 'stick release: STICK_CODE is of our copy %s' % usb.stick_code(ours))
-    check(usb.stick_code(ours.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')) == usb.STICK_CODE
-          and usb.stick_code(ours + b'\nNEW_TEXT = 1\n') == usb.STICK_CODE, 'stick release: other parts of the installer may change')
-    changed = [ours.replace(old, new) for old, new in (
-        (b"'423/114'", b"'423/115'"), (b"b'uninstall\\n'", b"b'remove\\n'"), (b"rel = 'rt/'", b"rel = 'run/'"), (b"'UPD12345.BIN'", b"'UPD1.BIN'"))]
-    changed += [ours + b"\nRT_DIR = '/tmp'\n", ours + b'\ndef staged_entries(*a):\n    return []\n', b'def (', b'', b'\xff', b'\0']
-    check(all(c != ours and usb.stick_code(c) != usb.STICK_CODE for c in changed), 'stick release: any change of what lands in the car is seen')
-
-    good = lambda tag, script=ours: made_up_release(None, tag, BOOT_OLD, script)
-    old, first, second, third = usb.NBT_TAG, 'v2026.12.28.180-aaaa', 'v2026.12.29.190-bbbb', 'v2026.12.30.200-cccc'
-    engine_dir, new, said = easy.engine.payload_dir, lambda: Path(tempfile.mkdtemp(prefix='easy-cache-')), []
-    pick = lambda fetch, cache: easy.get_stick_release(said.append, fetch, cache).name
-    cache = new()
-    page = releases_page((third, good(third), True), (second, good(second), False), (old, good(old), False))
-    check(pick(page, cache) == second and page.asked == [second], 'stick release: the newest one, not the test version')
-    check(pick(page, cache) == second and page.asked == [second], 'stick release: downloaded once')
-    check(pick(offline, cache) == second and 'already here' in said[-1], 'stick release: without internet the one that is here')
-    page = releases_page((third, good(third), False), (second, good(second), False), broken=[third])
-    check(pick(page, cache) == second, 'stick release: the download breaks off, the one that is here')
-    page = releases_page((third, good(third), False), (second, good(second), True), (old, good(old), False))
-    check(pick(page, cache) == third, 'stick release: then the next one')
-    page = releases_page((third, good(third), True), (second, good(second), True), (old, good(old), False))
-    check(pick(page, cache) == old, 'stick release: taken back by valinet, not used any more')
-    check(easy.engine.payload_dir is engine_dir and not easy.downloaded(cache), 'stick release: the steps with the cable do not see it')
-
-    cache = new()
-    page = releases_page((third, good(third, changed[0]), False), (second, good(second), False), (old, good(old), False))
-    check(pick(page, cache) == second and page.asked == [third, second] and any(third in s and 'does not know yet' in s for s in said), 'stick release: made another way, the one before')
-    check(pick(page, cache) == second and page.asked == [third, second], 'stick release: and not downloaded again')
-    page = releases_page(*[(t, good(t, changed[0]), False) for t in (third, second, first)], (old, good(old, b'x'), False))
-    check(pick(page, new()) == old, 'stick release: none fits, the one a person looked at')
-    for what, change in (('packed another way', lambda told: told.update(layout='other')),
-                         ('a file for an unknown place', lambda told: told['files'][0].update(target='/etc/x')),
-                         ('no loader', lambda told: told['files'].pop(2))):
-        was, out = zipfile.ZipFile(io.BytesIO(good(third))), io.BytesIO()
-        with zipfile.ZipFile(out, 'w') as odd:
-            for name in was.namelist():
-                told = was.read(name)
-                if name.endswith('manifest.json'):
-                    told = json.loads(told)
-                    change(told)
-                    told = json.dumps(told)
-                odd.writestr(name, told)
-        check(pick(releases_page((third, out.getvalue(), False), (old, good(old), False)), new()) == old, 'stick release: ' + what)
-    check(pick(releases_page((third, b'no zip', False), (old, good(old), False)), new()) == old, 'stick release: a broken package')
-    check(fails(lambda: pick(offline, new()), 'No internet'), 'stick release: nothing here and no internet')
-    check(fails(lambda: pick(releases_page((third, good(third), False), broken=[third]), new()), 'The download stopped'), 'stick release: broke off, nothing here')
-
-    title, report = check_upstream.look_usb(releases_page((third, good(third), True), (second, good(second), False), (old, good(old), False)))
-    check(title is None and second in report and 'Nothing to do' in report, 'upstream usb: the newest one is used')
-    title, report = check_upstream.look_usb(releases_page((third, good(third, changed[0]), False), (second, good(second), False)))
-    check(title == 'The USB stick part stays at ' + second and third in report and 'does not know yet' in report, 'upstream usb: says when it is not')
-    check(check_upstream.look_usb(releases_page())[0], 'upstream usb: no release at all')
-
-
-def test_link():
-    """A pasted link: what it means, and the version behind it."""
-    import urllib.error
-    import usb_stick as usb
-    one, tag = 'https://github.com/valinet/nbt-aacp', 'v2026.12.28.182-94fa753f'
-    for text, wanted in ((one, None), (one + '/', None), (one + '.git', None), (one + '/releases', None), (one + '/releases/latest', None),
-                         ('github.com/valinet/nbt-aacp', None), (' <%s/releases/tag/%s?x=1#top>\n' % (one, tag), tag),
-                         ('%s/releases/download/%s/NBT-python.zip' % (one, tag), tag), ('https://www.GitHub.com/valinet/nbt-aacp/releases/tag/' + tag, tag)):
-        check(easy.read_link(text) == ('valinet/nbt-aacp', wanted), 'link: %s' % text.strip())
-    for text in ('', 'x', 'https://example.com/valinet/nbt-aacp', 'https://github.com.example.com/a/b', 'https://github.com@example.com/a/b',
-                 'https://api.github.com/a/b', 'https://github.com/valinet', one + '/pull/210', one + '/tree/main', one + '/actions/runs/5',
-                 one + '/releases/tag/..', one + '/releases/tag/a%2Fb', one + '/releases/tag/a%5Cb', 'https://github.com/a%2Fb/c', 'https://github.com/a/..', 'https://[x/a/b',
-                 one + '/releases/tag/a:b'):
-        check(fails(lambda: easy.read_link(text), ''), 'link: refused %r' % text)
-
-    ours = Path(usb.v150.__file__).read_bytes()
-
-    def package(tag, script=ours, loader=b'..NbtAndroidAutoUpdate..'):
-        was, out = zipfile.ZipFile(io.BytesIO(made_up_release(None, tag, BOOT_OLD, script or b'x'))), io.BytesIO()
-        with zipfile.ZipFile(out, 'w') as new:
-            for name in was.namelist():
-                data = was.read(name)
-                if name.endswith('plugin/libNbtAndroidAuto.so'):
-                    data = loader
-                if name.endswith('manifest.json'):
-                    told = json.loads(data)
-                    next(f for f in told['files'] if f['source'].endswith('libNbtAndroidAuto.so'))['sha256'] = hashlib.sha256(loader).hexdigest()
-                    data = json.dumps(told)
-                if script or not name.endswith('installer.py'):
-                    new.writestr(name, data)
-        return out.getvalue()
-
-    def page(*releases, sums=True, digest=True):
-        """(tag, zip, test version) of somebody/fork on GitHub, newest first."""
-        api, files = 'https://api.github.com/repos/somebody/fork/releases', 'https://github.com/somebody/fork/releases/download/'
-        entry = lambda tag, data, test: {'tag_name': tag, 'prerelease': test, 'assets': [dict(
-            {'name': 'T-%s-python.zip' % tag}, **({'digest': 'sha256:' + (digest if isinstance(digest, str) else hashlib.sha256(data).hexdigest())} if digest else {}))]}
-
-        def fetch(url, *a):
-            if url.startswith(api + '?'):
-                return json.dumps([entry(*r) for r in releases]).encode()
-            for tag, data, test in releases:
-                if url == api + '/tags/' + tag:
-                    return json.dumps(entry(tag, data, test)).encode()
-                if url == files + tag + '/SHA256SUMS.txt' and sums:
-                    return ('%s *T-%s-python.zip\n' % (hashlib.sha256(data).hexdigest(), tag)).encode()
-                if url == files + tag + '/T-%s-python.zip' % tag:
-                    fetch.asked.append(tag)
-                    return data
-            raise urllib.error.HTTPError(url, 404, 'Not Found', {}, None)
-        fetch.asked = []
-        return fetch
-    link, new, engine_dir = 'https://github.com/somebody/fork', lambda: Path(tempfile.mkdtemp(prefix='easy-cache-')), easy.engine.payload_dir
-    test, good = 'P32-2026.12.27-82cfb25e-test', 'v2026.12.27.174-f564d09d'
-    both = lambda **k: page((test, package(test, None), True), (good, package(good), False), **k)
-    get = lambda link, fetch, cache=None: easy.get_linked(link, print, None, cache or new(), fetch)
-    cache, fetch = new(), both()
-    for _ in range(2):
-        check(get(link + '/releases/tag/' + test, fetch, cache).name == 'link--somebody--fork--' + test, 'link: a test build without an installer')
-    check(fetch.asked == [test], 'link: downloaded once')
-    check(get(link, both()).name.endswith(good), 'link: to a project, the newest that is no test version')
-    check(get(link, page((test, package(test, None), True))).name.endswith(test), 'link: only test versions there, the newest of them')
-    check(get(link + '/releases/tag/' + test, both(sums=False)), "link: no list of checksums, GitHub's own is enough")
-    check(fails(lambda: get(link + '/releases/tag/' + test, both(sums=False, digest=False)), ''), 'link: no checksum at all is refused')
-    check(fails(lambda: get(link + '/releases/tag/' + test, both(digest='0' * 64)), 'checksum'), 'link: another checksum is refused')
-    check(fails(lambda: get(link + '/releases/tag/nothing', both()), 'does not know that version'), 'link: no such version')
-    check(fails(lambda: get(link, page()), 'no version for the NBT'), 'link: a project without a package')
-    check(fails(lambda: get(link, offline), 'No internet'), 'link: no internet')
-    check(fails(lambda: get(link, page((test, b'no zip', False))), 'not a package'), 'link: not a zip')
-    check(fails(lambda: get(link, page((good, package(good, ours.replace(b"'423/114'", b"'423/115'")), False))), 'does not know yet'), 'link: sticks made another way')
-    check(fails(lambda: get(link, page((good, package(good, b'x', b'old'), False))), 'cannot be installed with a stick'), 'link: a version that cannot install itself')
-    names = ('NBT-AndroidAuto-Installer-2026.12.28.182-94fa753f-python.zip', 'NBT-AndroidAuto-Python-2026.12.14.zip', 'P34-NBT-AACP-test-DIRTY-python.zip')
-    check(all(re.fullmatch(easy.PACKAGE, n) for n in names) and not any(re.fullmatch(easy.PACKAGE, n) for n in (
-        'NBT-AndroidAuto-Update-2026.12.28.174-c819959.zip', 'NBT-AndroidAuto-Installer-2026.12.14.exe', 'SHA256SUMS.txt')), 'link: which file of a release')
-    check(easy.engine.payload_dir is engine_dir and not easy.downloaded(cache), 'link: the steps with the cable do not see it')
-    check(fails(lambda: easy.get_stick_release(print, offline, cache), 'No internet'), 'link: never taken without the link')
 
 
 def test_every_order():
@@ -334,22 +182,20 @@ def test_usb():
     """The sticks for installing without the cable, from made-up releases."""
     import tarfile
     import usb_stick as usb
+    from test_easy_aacp import github
     check(hashlib.sha256(Path(usb.v150.__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
           == '9d9fa7dd40f3136033ea20a3b418ed54217e833fa5d283bd8e0c8e1620500ec0', 'usb: valinet\'s installer of .150 is unchanged')
     says = {key: (before, after) for key, _, before, after in easy.UsbStick.WHAT}
+    check('REMOTE_HMI' in says['cic-carplay'][1].split('"Unsupported"?')[-1], 'usb cic: "Unsupported" points to the coding')
     check('port 31' in says['nbt-off'][0] and '2026.12.24 or newer' in says['nbt-off'][0], 'usb nbt: what the uninstall stick takes along, and when it does nothing')
-    check('Settings, then Reboot, under System or Advanced' in says['nbt'][1], 'usb nbt: a restart without the knob')
-    check(all('lock the car' in says[k][1] and 'Take the stick out' in says[k][1] and 'knob' not in says[k][1] for k in ('nbt', 'nbt-off')), 'usb nbt: the car has to sleep')
-    check('REMOTE_HMI has to be on' in says['nbt'][0] and 'TERMINAL_UI as it is' in says['nbt'][0], 'usb: the coding is named before')
-    check('before 2026.12.24' in says['nbt'][0], 'usb: an old version in the car is named before')
-    check(set(says) == {'nbt', 'link', 'nbt-off'}, 'usb: only the NBT is offered')
+    check('choose Reboot, under Settings or Advanced' in says['nbt'][1], 'usb nbt: a restart without the knob')
     real, easy.check_stick = easy.check_stick, lambda drive: (Path(drive), os.listdir(drive))
     cache, engine_dir = Path(tempfile.mkdtemp()), easy.engine.payload_dir
     new = lambda: Path(tempfile.mkdtemp(prefix='stick-'))
     old = usb.CIC_CARPLAY, usb.CIC_ANDROID
     try:
         stick = new()
-        easy.make_stick('nbt', stick, print, releases_page((usb.NBT_TAG, made_up_release(None, usb.NBT_TAG, BOOT_OLD), False)), cache)
+        easy.make_stick('nbt', stick, print, github(usb.NBT_TAG, made_up_release(None, usb.NBT_TAG, BOOT_OLD)), cache)
         with tarfile.open(stick / 'UPD12345.BIN') as tar:
             names = [m.name.split('/423/114/')[-1] for m in tar.getmembers()]
             request = tar.extractfile(tar.getmembers()[-1]).read()
@@ -376,7 +222,7 @@ def test_usb():
         (stick / 'CPLSET').mkdir()
         (stick / 'CPLSET' / 'maxfps.txt').write_text('20')
         for _ in range(2):
-            easy.make_stick('cic-carplay', stick, print, lambda url, *more: asked.append(url) or data, cache)
+            easy.make_stick('cic-carplay', stick, print, lambda url: asked.append(url) or data, cache)
         check((stick / 'copie_scr.sh').read_text() == 'copie_scr.sh' and (stick / 'CPL/fw/x.bin').is_file() and len(asked) == 1
               and (stick / 'CPLSET/maxfps.txt').read_text() == '20', 'usb cic: written, downloaded once, own settings kept')
         other = pack('copie_scr.sh', 'AAP/a')
@@ -393,7 +239,7 @@ def test_usb():
         check('bad name' in odd('copie_scr.sh', '../x') and 'new way' in odd('folder/x'), 'usb cic: odd packages')
         stick = new()
         (stick / 'disable_aacp.txt').touch()
-        check(fails(lambda: easy.make_stick('nbt', stick, print, None, cache), 'switch CarPlay off'), 'usb: not on a stick that switches it off')
+        check(fails(lambda: easy.make_stick('nbt', stick, print, None, cache), 'emergency stick'), 'usb: not on the emergency stick')
     finally:
         easy.check_stick, easy.engine.payload_dir = real, engine_dir
         usb.CIC_CARPLAY, usb.CIC_ANDROID = old
@@ -439,7 +285,7 @@ def test_texts():
 
 
 if __name__ == '__main__':
-    for test in (test_cars, test_app_versions, test_stick, test_log, test_upstream, test_stick_release, test_link, test_every_order, test_usb, test_private, test_texts):
+    for test in (test_cars, test_app_versions, test_stick, test_log, test_upstream, test_every_order, test_usb, test_private, test_texts):
         test()
     print('FAILED: %d' % len(FAILED) if FAILED else 'all passed')
     sys.exit(1 if FAILED else 0)

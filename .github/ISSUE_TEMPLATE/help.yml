@@ -7,7 +7,6 @@ body:
     attributes:
       value: |
         Questions about the **Easy AACP** and help when it is stuck. In the app, click **Get help**: it copies the details to paste below.
-        This app is for the NBT only. CIC: coming soon.
         Something about CarPlay or Android Auto itself, once it is installed (sound, wireless, cluster)? Look at [valinet's guide](https://github.com/valinet/nbt-aacp#troubleshooting) first.
         Everybody can read this. No VIN, no phone numbers, no number plate in a photo.
 
@@ -40,8 +39,6 @@ body:
     attributes:
       label: Which step
       options:
-        - USB stick, on the PC
-        - USB stick, in the car
         - 1 Download
         - 2 Connect
         - 3 Install

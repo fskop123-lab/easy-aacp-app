@@ -71,6 +71,7 @@ class FakeCar(paramiko.ServerInterface):
         self.prefix = self.root.as_posix()
         self.prove_after, self.system, self.coded = prove_after, system, coded
         self.crash = set()            # slots whose start goes wrong
+        self.blind = False            # True: the stick is mounted too late, the loader does not see it
         self.sent, self.boots = [], 0
         self.cut = None               # words of a command at which the cable comes out; put_back() ends that
         for folder in ('var/opt/hmi/data/rw/Plugins', 'opt/mm/lib/cinemo', 'opt/mm/bin', 'opt/sys/lib'):
@@ -99,7 +100,7 @@ class FakeCar(paramiko.ServerInterface):
             self.load()
 
     def load(self):
-        if (self.at(engine.RT_DIR) / 'disabled').exists():
+        if (self.at(easy.STICK_PLACES[0]) / easy.STICK_FILE).exists() and not self.blind or (self.at(engine.RT_DIR) / 'disabled').exists():
             self.at(engine.SLOT_INFO).write_text('running=disabled\nselected=none\n')
             return
         slot_file = self.at(engine.SLOT_FILE)
@@ -139,13 +140,13 @@ class FakeCar(paramiko.ServerInterface):
         except (paramiko.SSHException, EOFError, OSError):
             pass                              # a port probe
 
-    def off(self, there):
-        """The file with which the loader starts nothing, as an uninstall leaves it that broke off."""
-        file = self.at(engine.RT_DIR) / 'disabled'
+    def stick(self, there):
+        """The emergency stick, put in or taken out."""
+        place = self.at(easy.STICK_PLACES[0])
+        shutil.rmtree(place, ignore_errors=True)
         if there:
-            file.touch()
-        elif file.exists():
-            file.unlink()
+            place.mkdir(parents=True)
+            (place / easy.STICK_FILE).touch()
 
     def restart(self):
         """iDrive goes down, then comes back. The one socket stays up (no rebind: on Windows a rebind can dual-bind a

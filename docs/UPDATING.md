@@ -6,9 +6,8 @@ it can install. Work is only needed when valinet's **installer** changed, becaus
 
 ## How you notice
 
-- The **upstream-watch** action looks every day, and when you start it by hand (Actions > upstream-watch > Run workflow). It
-  opens one issue when the cable part cannot install the newest release, and one when the USB stick part cannot use it. Each only
-  once, until somebody did something about it. GitHub turns scheduled actions off after 60 days without a change in the repository.
+- The **upstream-watch** action looks every Monday, and when you start it by hand (Actions > upstream-watch > Run workflow). It
+  opens one issue when there is a release the app cannot install. GitHub turns scheduled actions off after 60 days without a change in the repository.
 - Or by hand: `python app/check_upstream.py`
 
 Until somebody does the steps below, the app goes on offering the last release it can install. Nobody gets stuck.
@@ -32,7 +31,7 @@ This only reports, on purpose. Taking over a new way to write to a car is a deci
    - `Stages` and the `left_...` functions in `easy_aacp.py`: what a broken cable means for the car at each moment
    - `wait_until_good`: how the app knows that the new version runs
    - `go_back` and `previous_slot`: the way back
-   - `switched_off` and `install_version`: how the app sees that the car starts nothing on purpose, and which slot it then installs into
+   - `switched_off` and `install_version`: how the app sees the emergency stick, and which slot it then installs into
    - `OPTIONS`: which files the car's `boot.sh` looks for
    - `NEEDS` and the front page, if the car needs something else than before
 4. **Refresh the versions owners reported** in `app/cars.py` from valinet's `docs/COMPATIBILITY.md`, with the date in
@@ -41,31 +40,6 @@ This only reports, on purpose. Taking over a new way to write to a car is a deci
 6. **Try it on a real car** before `NEWEST` goes up in a published version: install, restart, 2 minutes, back to previous
    version, uninstall. Then change the lines in `TESTED`.
 7. **Publish** (below).
-
-## The USB stick part
-
-It takes valinet's newest **normal** release by itself, not his test versions. Nobody of this project has looked at that release
-before somebody puts it in a car: the app trusts valinet's own testing there. It checks that
-
-- the download fits its SHA-256,
-- the installer in it makes sticks exactly like our copy, `app/nbt_aa_installer_150.py`: `STICK_CODE` in `usb_stick.py` is the hash of
-  the functions and paths that decide what lands in the car (`STICK_PARTS`). The app only reads that installer, it never runs it,
-- there is a known place for every file of the release.
-
-Otherwise it takes the release before, at the end `NBT_TAG` in `usb_stick.py`, the last one somebody looked at. **The issue "The USB stick
-part stays at ..." is there?** Then:
-
-1. Read what changed in those functions, and why.
-2. Copy his new installer over ours unchanged, under a new name, and change the import, `STICK_CODE`, `NBT_TAG` and `STICK_PARTS` when
-   there are new functions. `test_companion.py` has the SHA-256 of the file and checks `STICK_CODE`.
-3. Run all tests, make a stick, try it in a real car, publish.
-
-**A pasted link** goes another way (`get_linked` in `easy_aacp.py`): that version, also a test build, from any project on GitHub. It needs a
-`-python.zip`, a checksum that fits (the project's `SHA256SUMS.txt`, or GitHub's own when there is no such list), an installer that makes
-sticks like ours or none at all, a known place for every file, and a loader of 2026.12.24 or newer. If it does not come from valinet/nbt-aacp,
-the app asks first. Nobody of this project has looked at such a version.
-
-**A bad release of valinet?** He takes it back or marks it as a test version: from then on the app does not use it any more.
 
 ## Open: 2026.12.24.150 and later
 
@@ -82,14 +56,11 @@ State 25 December 2026: the app stops at **2026.12.14.48**. From .150 on:
   after the install never appeared, cause open. One F25 that lost its arrows in the head-up display.
 - The author of another fork took three of its changes out again, because the screen flashed and the head unit restarted. Whether
   .150 has a fix for that is not known.
-- SRM has no proven way back: `disable_aacp.txt` on a stick (valinet: read too early to work) is looked for by the same file whose loss would stop iDrive from starting. It also
+- SRM has no proven way back: the emergency stick is read by the same file whose loss would stop iDrive from starting. It also
   replaces a file that some SSH unlocks need (port 31).
 
-The app's NBT stick uses the newest normal release, at least **2026.12.25.154** (`NBT_TAG` in `usb_stick.py`). Up to the test version
-2026.12.27.174 the part of the installer that writes sticks is the same as in .150. A stick made with
-the button of the app was not tried in a car yet. One made with `tools/old_version_stick.py` put .154 into a 2013 F10 that had
-2026.12.13.40, on 28 December 2026. For cars with a version from before 2026.12.24 see
-[discussion 426](https://github.com/valinet/nbt-aacp/discussions/426).
+The app's NBT stick uses **2026.12.25.154** (`NBT_TAG` in `usb_stick.py`): bug fixes only, and the part of the installer that writes
+sticks is the same as in .150. Not tried in a car by us.
 
 **Uninstall of .150 and .154 deletes `/var/opt/sys/srm.cfg`, whoever made it.** SSH opened with a HU Tool file needs that file
 ([valinet's discussion 294](https://github.com/valinet/nbt-aacp/discussions/294)). The project says it is fixed after .154: take the next release for the
@@ -101,8 +72,7 @@ as a choice of their own, marked experimental, and SRM not for NBT software of 2
 
 ## Releases of other people
 
-By itself the app offers valinet's releases only. For the USB stick the owner of the car can paste a link to another one, after a
-question (above). Others may be added to the app's own list for people who know what they want, one version at a time, when all
+The app offers valinet's releases only. Others may be added for people who know what they want, one version at a time, when all
 of this is true:
 
 1. The package has the same layout, and it comes with an `nbt_aa_installer.py` that is in `INSTALLERS`.
