@@ -43,8 +43,8 @@ which one.
 
 | Head unit | CarPlay / Android Auto from the community | How it gets into the car | What the owner needs first | This app |
 |---|---|---|---|---|
-| **NBT** | Both. 133 reports, 118 working (confirmed) | ENET cable. New since 24 December: USB stick | SSH unlocked, coding | **Yes** |
-| **CIC**, wide screen | Both, weeks old, changing daily (confirmed) | USB stick in the glovebox port | Coding, and files the projects do not give out | Writes the stick, not tried by us |
+| **NBT** | Both. 133 reports, 118 working (confirmed) | USB stick (new since 24 December) or ENET cable | Coding (REMOTE_HMI). Only for the cable: SSH unlocked | **Yes** |
+| **CIC**, wide screen | Both, weeks old, changing daily (confirmed) | USB stick in the glovebox port | Coding, and files the projects do not give out | Coming soon |
 | CIC MID, CHAMP2 | Not possible: no video decoder (confirmed for CIC MID) | | | No |
 | **NBT Evo**, iDrive 5 and 6 | Android Auto, and extras for CarPlay. CarPlay itself comes from BMW (confirmed) | ENET cable | SSH unlocked, and normally BMW's CarPlay already working | No |
 | NBT Evo with iDrive 4 menus | Not known | | | No |
@@ -61,9 +61,12 @@ which one.
 - Known limits: software of 2012 has no music from the phone. Units with a version like ALB095, ALB1166 or N135675 are NBTs made
   by Alpine: they do not start with `NBT_`, are supported, and have few reports.
 - What can go wrong, as owners reported it: one unit that kept restarting after several changes at once was replaced, the cause
-  was never found. After coding TERMINAL_UI one owner had a black screen until it was turned off again.
+  was never found. Leave TERMINAL_UI as it is: it is not needed, and turning it on gave
+  some owners a black screen.
 
 ### CIC
+
+**This app does not install on a CIC yet: coming soon.** This is what we know about the projects of others.
 
 - CarPlay: [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), GPL-3.0 with PolyForm Noncommercial parts
 - Android Auto: [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto), PolyForm Noncommercial
@@ -73,9 +76,7 @@ which one.
   `B1107-501-1123S` had that, and it was fine after the coding. The file `INSTMENU.TXT` on the stick says which it is.
 - **CarPlay needs identity files that the project does not include or hand out.** Without them there is no CarPlay on a CIC. The
   Android Auto download comes with a certificate and key which, another author says, belong to a company. We do not give out,
-  link to or help to find such files. This app writes a CIC stick only from the projects' own, unchanged
-  releases, and tells the owner that the CarPlay files are missing. valinet's package for the
-  NBT includes an identity for Android Auto that its [NOTICE.md](../NOTICE-nbt-aacp.md) describes as a public test identity.
+  link to or help to find such files. valinet's package for the NBT includes an identity for Android Auto that its [NOTICE.md](../NOTICE-nbt-aacp.md) describes as a public test identity.
 - **Each project supports certain software versions of the CIC,** not the same ones, and it changes with every release. Their pages
   have the lists.
 - **F30:** software `B1107-501-1123S` is reported working by several owners of 2012 cars. Also reported: the USB port going dead

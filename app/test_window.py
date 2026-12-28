@@ -48,11 +48,12 @@ class Window:
         self.car = UnlockCar(prove_after=0.5, **car)
         self.app = app = easy.App(hosts=['127.0.0.1'], ports=(self.car.port if connected else 1,))
         self.root = app.root
+        app.show_cable()
         self.errors = []
         self.root.report_callback_exception = lambda *what: self.errors.append(''.join(traceback.format_exception(*what)))
         self.asked = []
         self.real_ask = app.ask
-        app.ask = lambda title, text, yes, careful=False: self.asked.append((title, text, yes, careful)) or True
+        app.ask = lambda title, text, yes, careful=False, more=None: self.asked.append((title, text, yes, careful)) or True
         self.wait(0.2)
 
     def damage(self, tag):
@@ -139,7 +140,7 @@ def test_order():
 
     w.do(app.do_back)
     check(w.lit() == [4] and w.title == 'Ready to go back', 'back: the restart is lit, not the install')
-    app.ask = lambda title, text, yes, careful=False: w.asked.append((title, text, yes, careful))     # Cancel
+    app.ask = lambda title, text, yes, careful=False, more=None: w.asked.append((title, text, yes, careful))     # Cancel
     app.do_install()
     check('replaces %s, which is waiting for a restart' % OLD[1:] in w.asked[-1][1], 'back: an install before the restart says what it replaces')
     app.ask = lambda *a, **k: True
@@ -277,7 +278,7 @@ def test_waits():
     try:
         app.buttons[0].invoke()
         w.wait(1)
-        check(app.busy and '8.0 of 17.0 MB' in w.text and abs(float(app.bar['value']) - 8 / 17) < 0.01, 'waits: how much is here')
+        check(app.busy and '8.0 of 17.0 MB' in w.text and abs(app.bar.part - 8 / 17) < 0.01, 'waits: how much is here')
         app.pace.seen[-1] = (time.monotonic() - 9, 8000000)
         w.wait(0.7)
         check('still trying' in w.text, 'waits: a stall is said')
@@ -408,8 +409,8 @@ def test_unlock_closed_early():
     w.close('unlock closed early')
 
 
-def test_stick_in():
-    """The emergency stick is in: the app sees it, and an install does not write over the only version there is."""
+def test_switched_off():
+    """The car starts nothing on purpose: the app says so, and an install does not write over the only version there is."""
     fetch = base.github(NEW, made_up_release(None, NEW, BOOT_NEW))
     w = Window(here=(OLD,), fetch=fetch)
     app, car = w.app, w.car
@@ -417,35 +418,28 @@ def test_stick_in():
     w.connect()
     w.step(3)
     w.step(4)
-    check('is running' in w.text and w.lit() == [], 'stick in: first a car where all is well')
-    car.stick(True)
+    check('is running' in w.text and w.lit() == [], 'switched off: first a car where all is well')
+    car.off(True)
     w.step(4)
-    check(w.title == 'Emergency stick is in' and 'So the stick works' in w.text and 'take the emergency stick out' in w.text
-          and app.car['off'] == 'stick' and w.lit() == [4], 'stick in: the restart says so, at once')
-    check(not app.opened and 'failed' not in ' '.join(row['title']['text'] for row in app.rows), 'stick in: not shown as an error')
+    check(w.title == 'Switched off' and 'install again, or uninstall' in w.text and app.car['off'] == 'file' and w.lit() == [3],
+          'switched off: the restart says so, at once')
+    check(not app.opened and 'failed' not in ' '.join(row['title']['text'] for row in app.rows), 'switched off: not shown as an error')
     w.connect()
-    check('switched off by the emergency stick' in w.text and 'Next: take the emergency stick out' in w.text, 'stick in: connecting says so too')
+    check('switched off, as after an uninstall' in w.text and w.lit() == [3], 'switched off: connecting says so too')
+    car.off(False)
+    w.connect()
+    check('until iDrive starts again' in w.text and 'Next: restart iDrive' in w.text and w.lit() == [4], 'switched on: only a restart is missing')
+    w.step(4)
+    check('is running' in w.text and app.car['off'] is None and w.lit() == [], 'switched on: it runs again')
+    car.off(True)
+    w.step(4)
     w.step(1)
-    check(w.lit() == [4], 'stick in: first out with it, then the update')
     w.step(3)
-    check('Take it out before you restart' in w.asked[-1][1], 'stick in: the install reminds of it')
     check((slot('a') / 'version').read_text().startswith(OLD[1:]) and (slot('a') / 'proven').exists()
-          and (slot('b') / 'version').read_text().startswith(NEW[1:]), 'stick in: the new version goes next to the one that is there')
-    check('take the emergency stick out' in w.text, 'stick in: and what is next')
+          and (slot('b') / 'version').read_text().startswith(NEW[1:]), 'switched off: the new version goes next to the one that is there')
     w.step(4)
-    check('stick out first' in w.asked[-1][1] and w.title == 'Emergency stick is in', 'stick in: still in, said again')
-    car.stick(False)
-    w.connect()
-    check('until iDrive starts again' in w.text and 'Next: restart iDrive' in w.text, 'stick out: only a restart is missing')
-    w.step(4)
-    check('is running' in w.text and app.car['running'] == 'b' and app.car['off'] is None and w.lit() == [], 'stick out: the new version runs')
-    (car.at(engine.RT_DIR) / 'disabled').touch()        # what an uninstall leaves that broke off
-    w.step(4)
-    check(w.title == 'Switched off' and 'install again, or uninstall' in w.text and w.lit() == [3], 'switched off: install or uninstall')
-    w.step(3)
-    w.step(4)
-    check('is running' in w.text, 'switched off: the install switches it on again')
-    w.close('stick in')
+    check('is running' in w.text and app.car['running'] == 'b' and w.lit() == [], 'switched off: the install switches it on again')
+    w.close('switched off')
 
 
 def test_only_good_one():
@@ -458,15 +452,6 @@ def test_only_good_one():
     w.connect()
     w.step(3)
     w.step(4)
-    car.blind = True
-    car.stick(True)
-    w.step(4)
-    check(w.title == 'Emergency stick did not work' and 'Do not count on the stick' in w.text and app.car['running'] == 'a',
-          'a stick the car does not see: said, not "all good"')
-    car.stick(False)
-    car.blind = False
-    w.step(4)
-    check(w.title == 'Ready to use' or 'All good' in w.text, 'without the stick: all good again')
 
     car.coded = False                                   # iDrive loads no plugin any more: nothing says what runs
     car.restart()
@@ -475,21 +460,21 @@ def test_only_good_one():
     w.step(3)
     check(good() and (slot('b') / 'version').read_text().startswith(NEW[1:]), 'nothing runs: installed next to the good one')
     car.coded = True
-    car.stick(True)
+    car.off(True)
     car.restart()                                       # the new one never ran
     w.connect()
     w.step(3)
     check(good() and (slot('b') / 'version').read_text().startswith(NEW[1:]), 'installed again before it ever ran: the good one stays')
-    car.stick(False)
+    car.off(False)
     car.crash = {'b'}
     w.step(4)
     check(app.car['running'] == 'a' and 'went back to' in w.text, 'the new one crashes: the good one runs')
-    car.stick(True)
+    car.off(True)
     car.restart()
     w.connect()
-    check('Installed: %s, but switched off' % OLD[1:] in w.text, 'the new one crashed, stick in: the good one is named')
+    check('Installed: %s, but switched off' % OLD[1:] in w.text, 'the new one crashed, switched off: the good one is named')
     app.picked_version((app.release[0], app.release[1]))
-    check(w.lit() == [3] and 'install' in w.title.lower() and 'Ready to install' in w.text, 'stick in, another version chosen: heading and text agree %s' % w.title)
+    check(w.lit() == [3] and 'install' in w.title.lower() and 'Ready to install' in w.text, 'switched off, another version chosen: heading and text agree %s' % w.title)
     w.close('only good one')
 
     w = Window(here=(OLD,))
@@ -542,7 +527,7 @@ def test_questions():
 
 
 def test_helpers():
-    """What needs no car: the check of the car, the emergency stick, help, a newer app, a fault in the window."""
+    """What needs no car: the check of the car, the USB stick window, help, a newer app, a fault in the window."""
     w = Window(here=(), fetch=base.github(NEW, made_up_release(None, NEW, BOOT_NEW)))
     app, opened = w.app, []
     easy.webbrowser.open = lambda address: opened.append(address) or True
@@ -564,42 +549,90 @@ def test_helpers():
     check(opened == [easy.HOME + '/blob/main/docs/COMPATIBILITY.md'], 'check: more about each kind')
     window.destroy()
 
-    stick = tempfile.mkdtemp(prefix='easy-window-stick-')
-    app.files = type('Files', (), {'askdirectory': staticmethod(lambda **k: stick)})
-    app.do_stick()
-    check(w.title == 'Stick not ready' and 'That is a folder' in w.text, 'stick: a folder is not a stick')
-    real, os.path.ismount = os.path.ismount, lambda path: True
-    system, os.environ['SystemDrive'] = os.environ.get('SystemDrive', ''), 'Q:'
-    kind, easy.drive_kind = easy.drive_kind, lambda drive: (2, 'FAT32')
-    app.do_stick()
-    os.path.ismount, os.environ['SystemDrive'], easy.drive_kind = real, system, kind
-    check(w.title == 'Emergency stick ready' and os.listdir(stick) == ['disable_aacp.txt'], 'stick: ready')
-
-    app.do_usb()
-    app.do_usb()
-    w.wait(0.1)
+    # the USB stick: what the app starts with
+    stick, asked_drive = tempfile.mkdtemp(prefix='easy-window-stick-'), []
+    app.files = type('Files', (), {'askdirectory': staticmethod(lambda **k: asked_drive.append(k) or stick)})
     usb = app.sticking
-    check(len(w.windows()) == 1 and str(usb.main['state']) == 'disabled', 'usb: one window, first choose')
-    made, easy.make_stick = easy.make_stick, lambda kind, path, log: made_kinds.append(kind)
-    made_kinds = []
-    for kind in ('nbt', 'cic-carplay', 'cic-android', 'cic-android-off', 'nbt-off'):
-        usb.pick(kind[:3])
-        usb.choice.set(kind)
-        usb.show()
-        check([k for k, r in usb.radios.items() if r.winfo_manager()] == [k for k in usb.radios if k[:3] == kind[:3]], 'usb: only what fits that screen, %s' % kind)
+    app.show_home()
+    w.wait(0.1)
+    words = lambda parent: [part['text'] for part in inside(parent, 'Label')]
+    check(usb.frame.winfo_ismapped() and not app.side.winfo_ismapped() and not app.screen.winfo_ismapped(), 'home: only the USB stick is seen')
+    check(usb.at == 'home' and list(usb.cards) == ['nbt', 'cic'] and 'Coming soon' in words(usb.cards['cic']), 'home: NBT and CIC, the CIC is coming soon')
+    usb.cards['cic'].event_generate('<Button-1>')
+    w.wait(0.05)
+    check(usb.at == 'home', 'home: nobody can choose the CIC')
+    usb.cards['nbt'].event_generate('<Button-1>')
+    w.wait(0.1)
+    check(usb.at == 'make' and usb.choice.get() == 'nbt' and usb.list.get().startswith('Newest version from valinet') and usb.field is None, 'home: a click on NBT, the newest version is chosen')
+
+    def whole(what):
+        """Nothing of the page is cut off: every line of its text is there, and the buttons are below it."""
+        w.wait(0.1)
+        box = usb.text.box
+        last = box.dlineinfo('end-1c')
+        low = min((part.winfo_rooty() for part in inside(usb.body, 'TButton') if part.winfo_rooty() > box.winfo_rooty()), default=10 ** 6)
+        check(bool(last) and last[1] + last[3] <= box.winfo_height() and box.winfo_rooty() + box.winfo_height() <= low
+              and usb.body.winfo_height() >= usb.body.winfo_reqheight(), 'usb: all of the text fits, %s' % what)
+    made, calls = easy.make_stick, []
+    easy.make_stick = lambda kind, path, log, progress, link=None: calls.append((kind, link)) or ('2026.12.28.182' if kind == 'nbt' else '')
+    w.root.geometry('%dx%d' % w.root.minsize())         # the smallest window it can be
+    for line, (kind, _, _, _) in enumerate(usb.WHAT):
+        usb.make()
+        usb.list.current(line)
+        usb.list.event_generate('<<ComboboxSelected>>')
         w.wait(0.05)
-        check(usb.text.winfo_width() >= usb.text['wraplength'] and usb.text.winfo_reqheight() <= usb.text.winfo_height(), 'usb: all of the text fits, before, %s' % kind)
-        w.do(usb.write)
-        check(usb.title['text'] == 'The stick is ready', 'usb: ready, %s' % kind)
-        lines = w.root.tk.call('font', 'metrics', usb.text['font'], '-linespace')
-        import tkinter
-        measure = tkinter.Label(w.root, text=usb.text['text'], font=usb.text['font'], wraplength=usb.text['wraplength'], justify='left')
-        check(measure.winfo_reqheight() <= usb.text.winfo_height() + lines // 2, 'usb: all of the text fits, after, %s' % kind)
+        check(usb.choice.get() == kind and bool(usb.field) == (kind == 'link'), 'usb: a field only for the link, %s' % kind)
+        whole('before, %s' % kind)
+        if kind == 'link':
+            w.root.clipboard_clear()
+            w.root.clipboard_append(' https://github.com/valinet/nbt-aacp/releases/tag/v2026.12.28.182-94fa753f\n')
+            usb.paste()
+        w.do(usb.main.invoke)
+        check(usb.at == 'done' and ('The stick is ready' + (': 2026.12.28.182' if kind != 'nbt-off' else '')) in words(usb.body), 'usb: ready, %s' % kind)
+        whole('after, %s' % kind)
+    check(calls == [('nbt', None), ('nbt', 'https://github.com/valinet/nbt-aacp/releases/tag/v2026.12.28.182-94fa753f'), ('nbt-off', None)],
+          'usb: each writes its own stick, the link only with its own line %s' % calls)
+    check('initialdir' in asked_drive[0], 'usb: the window for the stick opens where the stick is')
+
+    usb.pick_link = lambda link: (usb.choice.set('link'), usb.link.set(link), usb.make())
+    for link in ('', 'https://example.com/x'):
+        usb.pick_link(link)
+        usb.write()
+        check(len(calls) == 3 and usb.at == 'stop' and 'This link does not work' in words(usb.body) and 'github.com' in usb.text.text, 'usb link: not to GitHub, nothing written')
+    was, asked = app.ask, []
+    for answer in (False, True):
+        app.ask = lambda title, text, yes, careful=False, more=(): asked.append((text, careful)) or answer
+        usb.pick_link('https://github.com/zikson/nbt-aacp/releases')
+        w.do(usb.write) if answer else usb.write()
+        check(len(calls) == 3 + answer and 'zikson/nbt-aacp' in asked[-1][0] and asked[-1][1], 'usb link: not from valinet, asked first, %s' % answer)
+    app.ask = was
+    usb.choice.set('nbt')
+    seen = []
+
+    def slow(kind, path, log, progress, link=None):
+        for part in (2, 6):
+            progress(part * 10 ** 6, 6 * 10 ** 6)
+            time.sleep(0.4)
+    easy.make_stick = slow
+    usb.make()
+    usb.write()
+    for _ in range(2):
+        w.wait(0.3)
+        seen.append((usb.text.text, usb.bar.part, usb.bar.canvas.winfo_ismapped(), str(usb.cable['state'])))
+    w.idle()
+    check('2.0 of 6.0 MB' in seen[0][0] and abs(seen[0][1] - 1 / 3) < 0.01 and seen[0][2] and seen[0][3] == 'disabled', 'usb: how much of the download is here %s' % (seen[0],))
+    check('Writing' in seen[1][0] and seen[1][1] is None and usb.at == 'done' and usb.bar.next is None and str(usb.cable['state']) == 'normal', 'usb: then the stick, then the bar is gone')
     easy.make_stick = made
-    check(made_kinds == ['nbt', 'cic-carplay', 'cic-android', 'cic-android-off', 'nbt-off'], 'usb: each writes its own stick')
+    usb.make()
     w.do(usb.write)
-    check(usb.title['text'] == 'Stick not ready', 'usb: a folder is refused')
-    usb.window.destroy()
+    check(usb.at == 'stop' and 'Stick not ready' in words(usb.body), 'usb: a folder is refused')
+    usb.cable.invoke()
+    w.wait(0.1)
+    check(app.side.winfo_ismapped() and app.screen.winfo_ismapped() and not usb.frame.winfo_ismapped(), 'home: the cable is behind its button')
+    app.usb.invoke()
+    w.wait(0.05)
+    check(usb.frame.winfo_ismapped(), 'home: and back')
+    app.show_cable()
 
     app.show_tested()
     app.show_texts()
@@ -641,7 +674,7 @@ if __name__ == '__main__':
     gc.disable()
     tests = {f.__name__[5:]: f for f in (test_order, test_any_order, test_damaged, test_lost, test_waits,
                                          test_newer_installer, test_unlock, test_unlock_closed_early, test_questions, test_helpers,
-                                         test_stick_in, test_only_good_one)}
+                                         test_switched_off, test_only_good_one)}
     for name in sys.argv[1:] or tests:
         tests[name]()
     print('FAILED: %d' % len(FAILED) if FAILED else 'all passed')

@@ -1,44 +1,49 @@
-**Apple CarPlay and Android Auto on older BMW iDrive screens (NBT and CIC), with a USB stick.** An unofficial, free Windows app. It
-downloads the software of [valinet](https://github.com/valinet/nbt-aacp) (NBT), [wdijahah](https://github.com/wdijahah/bmw-cic-mmi) and
-[josemalm32](https://github.com/josemalm32/bmw-cic-androidauto) (CIC). The software in the car is all their work.
+**Apple CarPlay and Android Auto on the BMW NBT screen (iDrive 4), with a USB stick.** An unofficial, free Windows app. It downloads the
+software of [valinet](https://github.com/valinet/nbt-aacp). The software in the car is the work of valinet and contributors.
 
 ## Beta: read this first
 
-- **It changes your head unit, at your own risk.** In the worst case the screen stops working. Charge the battery first.
-- **Only the original NBT (iDrive 4, about 2012-2016) and, with a USB stick, the CIC with the wide screen.** Not NBT Evo, not
-  EntryNav. To check: Menu > Navigation > OPTION > Navigation system version. **NEXT** in the map name is an NBT, **PREMIUM** a
-  CIC. The app's **Does it work in my car?** tells you more.
+- **It changes your head unit, at your own risk.** In the worst case the screen stops working.
+- **Only the original NBT (iDrive 4, about 2012-2016).** To check: Menu > Navigation > OPTION > Navigation system version. The map name
+  has **NEXT** in it, and a line starts with **NBT_**. Not NBT Evo, not EntryNav. CIC: coming soon.
 - **This app has not installed on a real car yet,** with neither the stick nor the cable. The software it installs has.
-- Your car needs **REMOTE_HMI** (NBT: and **TERMINAL_UI**) coded on. For the cable also **SSH unlocked**. The app explains it
-  under "What do I need?". It cannot do the coding, and you bring your own unlock file.
-- **CarPlay on a CIC** also needs two Apple identity files. The project does not include them and this app does not have them.
+- **Your car may need a one-time coding first:** **REMOTE_HMI** has to be on, or nothing shows up. This app cannot do that. Leave
+  TERMINAL_UI as it is.
+
+## New in this version
+
+- **A new start:** choose your screen, make the stick, read what to do in the car. The cable is now behind a small button.
+- **Your own GitHub link** puts another version on the stick, also a test build. Without one you get valinet's newest normal release. Is
+  the link not from valinet? Then the app asks first, because it is not the official version.
+- **NBT only for now.** The app makes no sticks for the CIC any more. That part is coming soon.
+- **Clearer steps in the car,** with what to do when iDrive does not restart.
+- **Get help** also names my TikTok and Instagram, for people without a GitHub account: [@f10kerm](https://www.tiktok.com/@f10kerm).
 
 ## You need
 
-- A Windows laptop
+- A Windows PC with internet, only while the app makes the stick. No Python, no account
 - An empty **USB stick**, FAT32, 32 GB or less
-- Or, for the NBT, an **ENET cable** (OBD plug to Ethernet plug). USB "K+DCAN" cables and Bluetooth or Wi-Fi OBD dongles do not work
-- A good USB cable for your phone
+- A USB cable for your phone that carries data
 
 ## Start
 
-1. Download **Easy-AACP.exe** below and open it. There is nothing to unpack. Windows warns because the app is not
-   signed: More info > Run anyway.
-2. **With a USB stick:** click **Install with a USB stick** and follow the window. No cable needed.
-3. **With the cable (NBT):** **Get newest version** at home, on Wi-Fi. Then in the car: ENET cable in, ignition on. Then **Find my car**, **Install**, **Restart iDrive**.
-   **CarPlay does not open afterwards?** Hold BACK, press OPTION, then Settings > Connections > Wired, and tick your phone once.
-4. Leave the ignition on and do not lock the car until the app says "Ready to use".
+1. Download **Easy-AACP.exe** below and open it. Windows warns because the app is not signed: More info > Run anyway.
+2. Click **NBT**, then **Choose the stick**.
+3. In the car: park outside, engine running, wait until iDrive is up, stick in. **Settings > Software update > Update software.** An error
+   comes up ("Operation currently not available"). That is normal. Wait 60 seconds, take the stick out, close the message.
+4. iDrive must restart for real:
+   - **First install:** lock the car and keep the key away, 10 to 30 minutes, until the light of the Start/Stop button is off.
+   - **CarPlay from this project is in the car already:** hold BACK, press OPTION, then Settings. Reboot is under System or Advanced.
+5. Ignition on for 3 minutes, until the box at the bottom turns green. Then plug in the phone.
+6. CarPlay does not open? Hold BACK, press OPTION, then Settings > Connections > Wired, and tick your phone.
 
-**The CIC menu says "CIC Unsupported"?** Often only REMOTE_HMI is off in the coding. Turn it on, restart iDrive and look again.
+**A version from before 2026.12.24 in the car?** This stick may do nothing.
+[This method](https://github.com/valinet/nbt-aacp/discussions/426) worked in one car.
 
-**NBT:** you do not have to remove an older version first. The stick that removes everything can also close SSH that was opened with a
-HU Tool file, and it does nothing when the version in the car is older than 2026.12.24.
+**With an ENET cable:** click **Use an ENET cable instead** at the bottom. That needs SSH unlocked, and installs versions up to 2026.12.14.48 only.
 
-**Something wrong?** "Back to previous version" returns to the version before, "Uninstall" takes CarPlay / Android Auto off the car again.
-**Get help** copies the details for a question.
-
-The **emergency stick** (a USB stick that is meant to keep all of this switched off) is not confirmed in a car yet: do not rely on
-it alone.
+**You want it gone?** The app also makes a stick that removes it. The car needs 2026.12.24 or newer for that. This stick can close SSH that
+was opened with a HU Tool file.
 
 What is tested and what is not: see the [front page](https://github.com/fskop123-lab/easy-aacp-app#what-is-tested).
 To check your download: `SHA256SUMS.txt`. The files "Source code" below are not the app.
