@@ -116,7 +116,8 @@ TESTED = [
     ('Connect, install, restart and the 2-minute check with this app', 'no'),
     ('Back to previous version, uninstall and save logs with this app', 'no'),
     ('Unlock SSH with this app', 'no'),
-    ('Install with a USB stick', 'no'),
+    ('Update CarPlay in the car with a USB stick', 'yes'),
+    ('First install with a USB stick', 'no'),
 ]
 TESTED_WORDS = {'yes': 'Tested', 'others': 'Reported by owners', 'no': 'Not on a real car yet'}
 
@@ -1932,7 +1933,7 @@ class UsbStick:
         ('Start the engine', 'Park outside. Wait until iDrive is fully on.'),
         ('Plug the stick into the car', 'The USB port you use for your phone.'),
         ('Settings > Software update', 'Click "Update software". An error comes up. That is normal.'),
-        ('Wait 60 seconds', 'Then take the stick out and close the message.'),
+        ('Wait 60 seconds', 'Then take the stick out. "No software found" is normal too: close it.'),
     ]
     # iDrive has to start anew: the first time only sleep does that, later there is a button for it
     RESTART = {True: ('Lock the car and leave it', 'Engine off, key away, 10 to 30 minutes, until the Start/Stop light is off.'),
@@ -1944,8 +1945,8 @@ class UsbStick:
                                           'tool such as E-Sys can turn it on. Leave TERMINAL_UI as it is.'),
             ('Old CarPlay in the car?', 'Hold BACK, press OPTION, then Settings > About shows its version. Is it from before '
                                         '2026.12.24? This stick may do nothing. Click "Get help" first.'),
-            ('At your own risk', 'This is a beta. No stick made by this app has been in a car yet. If the screen does not start '
-                                 'after it, we know of no sure repair.'),
+            ('At your own risk', 'This is a beta. A stick from this app has updated one car so far. A first install is not tried '
+                                 'yet. If the screen does not start after it, we know of no sure repair.'),
         ], [
             ('Ignition on, wait 3 minutes', 'A red box counts down, then it turns green. Do not switch off before that. No box after '
                                             '3 minutes? Go on.'),

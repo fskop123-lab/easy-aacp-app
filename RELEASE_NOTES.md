@@ -6,7 +6,7 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 - **It changes your head unit, at your own risk.** In the worst case the screen stops working.
 - **Only the original NBT (iDrive 4, about 2012-2016).** To check: Menu > Navigation > OPTION > Navigation system version. The map name
   has **NEXT** in it, and a line starts with **NBT_**. Not NBT Evo, not EntryNav. CIC: coming soon.
-- **This app has not installed on a real car yet,** with neither the stick nor the cable. The software it installs has.
+- **A stick from this app has updated one real car so far.** A first install with it, and the cable, are not tried in a car yet.
 - **Your car may need a one-time coding first:** **REMOTE_HMI** has to be on, or nothing shows up. This app cannot do that. Leave
   TERMINAL_UI as it is.
 

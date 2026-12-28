@@ -1,83 +1,140 @@
-# Easy AACP: Apple CarPlay and Android Auto for older BMWs
+# Easy AACP: CarPlay and more on your BMW's original screen
 
-**Put CarPlay or Android Auto on your BMW's original iDrive screen, with a USB stick.** A free Windows app.
+A free Windows app that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
+with just a USB stick. No new screen, no special cable.
 
-### [⬇ Download Easy-AACP.exe](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.exe)
+### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.exe)
 
-One file, nothing to unpack or install. [All versions, checksums and notes](https://github.com/fskop123-lab/easy-aacp-app/releases)
+One file, nothing to install. It needs a Windows computer, not a Mac or a phone. Windows shows a warning because the app is not signed:
+click *More info*, then *Run anyway*.
+
+![Apple CarPlay on the original screen of a 2013 BMW F10](docs/images/carplay.jpg)
+
+In my car the next turn and the distance also show in the head-up display.
+
+![The arrow and the distance bar in the head-up display, the rest is blurred](docs/images/hud.jpg)
 
 > [!WARNING]
-> **This is a beta and it changes your head unit, at your own risk.** In the worst case the screen stops working. Use it only
-> on a car that is yours or whose owner said yes. Read [what is tested](#what-is-tested) before you start.
+> This is a beta and it changes your car's screen software, at your own risk. In the worst case the screen stops working, and we know of
+> no sure repair. See [what is tested](#what-is-tested). Use it only on your own car, or if the owner said yes.
+
+## What you can add
+
+| | NBT (iDrive 4, also called iD4) | CIC (iDrive 3) |
+|---|---|---|
+| Apple CarPlay and Android Auto | Ready, as a beta | Coming soon |
+| More apps, such as gauges and live car data | Planned | Not planned yet |
+
+"Planned" means that I want to do it, not that there is a date. Want gauges, an acceleration timer or fault codes on an NBT today? Look at
+[myNBT iD4 Apps](https://github.com/Kammelleon/myNBT-iD4-Apps) by Kammelleon. It is a separate project and needs an ENET cable.
 
 ## Does it work in my car?
 
-Look on the iDrive screen: **Menu > Navigation > OPTION > Navigation system version**.
+In the car, open **Menu > Navigation > OPTION > Navigation system version**.
 
-| You see | Your screen is | This app |
+| You see | Your screen | CarPlay with this app |
 |---|---|---|
-| **NEXT** in the map name, a line that starts with **NBT_** | NBT (iDrive 4, about 2012-2016) | **Yes** |
-| **PREMIUM** in the map name, wide screen | CIC (iDrive 3, about 2009-2013) | Coming soon |
-| **EVO** in the map name, or **NBTevo_** | NBT Evo (iDrive 5 and 6, about 2014-2020) | No |
-| Anything else | Another head unit | No |
+| A line that starts with **NBT_** | NBT, iDrive 4, about 2012 to 2016 | Yes |
+| **PREMIUM** in the map name | CIC, iDrive 3, about 2009 to 2013 | Coming soon |
+| **NBTevo_** or **EVO** | NBT Evo, iDrive 5 and 6, about 2014 to 2020 | No |
 
-The year of the car alone does not tell. More about each screen: [Compatibility](docs/COMPATIBILITY.md).
+The year alone does not tell you. Something else on your screen? See [all screens](docs/COMPATIBILITY.md).
 
-## What you need
+Your car also needs one setting called REMOTE_HMI switched on, or nothing shows up. Many cars have it on already. If not, somebody who codes
+BMWs can do it, or you with a tool such as E-Sys. Leave TERMINAL_UI as it is:
+[some owners got a black screen](https://github.com/Kammelleon/myNBT-iD4-Apps/releases/tag/v1.3.1) from it.
 
-- A Windows PC, laptop or desktop
-- An empty **USB stick**, 32 GB or less
-- A USB cable for the phone that carries data, not only power
+## How to install CarPlay or Android Auto
 
-> [!IMPORTANT]
-> **Your car may need a one-time coding first.** **REMOTE_HMI** has to be on, or nothing shows up. Many cars have it on already.
-> This app cannot turn it on: that takes a coding tool such as E-Sys, or somebody who codes BMWs.
->
-> **Leave TERMINAL_UI as it is.** CarPlay works without it, and turning it on gave
-> [some owners a black screen](https://github.com/Kammelleon/myNBT-iD4-Apps/releases/tag/v1.3.1).
+You need a USB stick of 32 GB or less, and a phone cable that carries data.
 
-## Install
+### 1. On your computer
 
-**On the PC**
+![The first page of the app: choose the screen in your car](docs/images/app.png)
 
-1. Open the app. Windows warns because the app is not signed: *More info > Run anyway*.
-2. Under **NBT** click **Start**.
-3. Plug in the USB stick. The app finds it by itself. Is it not FAT32? Then the app can format it, which deletes what is on it.
-4. Click **Make the stick**. The app downloads the newest version, writes the stick, checks it and ejects it.
+1. Open the app and click **Start** under NBT.
+2. Plug in the USB stick. If the app asks to format it, everything on the stick is deleted.
+3. Click **Make the stick**. Pull it out when the app says so.
 
-**In the car**
+### 2. In your car
 
-1. Park outside. Leave the engine running. Wait until iDrive is up, then put the stick in.
-2. **Settings > Software update > Update software.** An error comes up ("Operation currently not available"). **That is normal.**
-3. Wait 60 seconds. Take the stick out. Close the message.
-4. Now iDrive must restart for real. Ignition off and on is not enough.
-   - **First install:** engine off, lock the car and keep the key away, 10 to 30 minutes, until the light of the Start/Stop button is off.
-   - **CarPlay from this project is in the car already:** hold **BACK**, press **OPTION**, then **Settings**. **Reboot** is under System
-     or Advanced.
-5. Ignition on for 3 minutes. A red box at the bottom counts down for 2 minutes, then it is green for 10 seconds. **Do not switch off
-   before that,** or the car does not start this version again. No box after 3 minutes? Go on with the next step.
-6. Plug in the phone. CarPlay does not open? Hold **BACK**, press **OPTION**, then **Settings > Connections > Wired**, and tick your phone.
+1. Park outside with the engine running. Wait until iDrive is fully on, then plug in the stick.
+2. Go to **Settings > Software update > Update software**. You get an error, "Operation currently not available". That is normal.
 
-**For an update,** make a new stick the same way. You do not have to remove anything first.
+   <img src="docs/images/error.jpg" width="520" alt="The normal error in the car: Operation currently not available. Please try again later.">
 
-**Is there a version from before 2026.12.24 in your car?** To see it: hold **BACK**, press **OPTION**, then **Settings > About**. Then this
-stick may do nothing.
-[This method](https://github.com/valinet/nbt-aacp/discussions/426) worked in one car.
+3. Wait 60 seconds and take the stick out. "No software found via USB audio port" is normal too. Close the message.
+4. Turn the engine off, lock the car and keep the key away for 10 to 30 minutes, until the Start/Stop light is off.
+5. Turn the ignition on and wait 3 minutes. A red box counts down, then it is green for 10 seconds. Do not switch off before that. No box?
+   Go on.
+
+   <img src="docs/images/redbox.jpg" width="520" alt="The red box in the car: Checking new version for stability, with a countdown">
+
+6. Plug in your phone. If CarPlay does not open, hold **BACK**, press **OPTION**, go to **Settings > Connections > Wired** and tick your
+   phone.
+
+**Updating?** If this CarPlay is in your car already, make a new stick and do the same, but replace step 4: hold **BACK**, press
+**OPTION**, go to **Settings** and choose **Reboot**, under System or Advanced.
+
+## Something went wrong?
+
+<details>
+<summary>Nothing changed after the stick</summary>
+
+Most often iDrive has not restarted for real. Do step 4 again, with the stick out. Or your car had this version already: then there is
+nothing to do.
+
+A CarPlay version from before 2026.12.24 in the car? Then this stick may do nothing. To see the version, hold **BACK**, press **OPTION**,
+then **Settings > About**. [This method](https://github.com/valinet/nbt-aacp/discussions/426) worked in one car.
+</details>
+
+<details>
+<summary>Nothing shows up after the restart</summary>
+
+Most often REMOTE_HMI is off. Or the car was switched off before the box was green: then the same stick does nothing a second time. The
+way out should be the stick that removes CarPlay, a real restart, then the install stick again. Nobody has tried that in a car yet, so
+message me first.
+</details>
+
+<details>
+<summary>The screen stays black or keeps restarting</summary>
+
+Take the stick out, lock the car and keep the key away for 30 minutes, then look again. The car should then leave the new version out and
+use the one before, if there is one. Still bad? Message me before you try anything else.
+</details>
+
+<details>
+<summary>I want to remove it</summary>
+
+Click **Remove CarPlay from a car** at the bottom of the app. It makes a stick that removes it. This needs version 2026.12.24 or newer in
+the car. The stick can also close SSH that was opened with a HU Tool file.
+</details>
 
 ## Questions
 
-- **Do I need Python, SSH, a special cable or an account?** No, not for the stick.
-- **Do I need internet?** Only on the PC, while the app makes the stick. The app has no server: it downloads directly from GitHub, over
-  your own connection.
-- **Which stick?** Any of 32 GB or less, best empty. It has to be FAT32. If it is not, the app offers to format it.
-- **Wireless CarPlay?** Needs one of [the small Wi-Fi sticks on valinet's list](https://github.com/valinet/nbt-aacp/blob/main/docs/WIRELESS.md),
-  roughly 13 to 25 US dollars. Check the exact model before you buy.
-  The T2U v3 and T2U Plus on that list need 2026.12.26.166 or newer, which is still a test version.
-- **Another version, or a test build?** Click **Use my own link** and paste the address of the project or of one release.
-  valinet's releases work, and those of others that are packed the same way (2026.12.24 or newer). JayJay's newest one, 2026.12.14, is
-  too old for a stick. Not from valinet? The app asks first. It checks that the download is complete, not that the version is good.
-- **I have an ENET cable?** Click **Use an ENET cable instead** at the bottom. That needs SSH unlocked, and installs only up to version 2026.12.14.48.
-- **CIC?** Coming soon.
+<details>
+<summary>Does wireless CarPlay work?</summary>
+
+Yes, with a small Wi-Fi adapter for about 13 to 25 US dollars. Check the exact model on
+[valinet's list](https://github.com/valinet/nbt-aacp/blob/main/docs/WIRELESS.md) before you buy. The T2U v3 and T2U Plus need 2026.12.26.166
+or newer, which is still a test version.
+</details>
+
+<details>
+<summary>Do I need an account, Python, SSH or a special cable?</summary>
+
+No. The app needs internet only while it makes the stick. It has no server and downloads directly from GitHub.
+
+Have an ENET cable anyway? Click **Use an ENET cable instead**. That needs SSH unlocked, and installs only up to version 2026.12.14.48.
+</details>
+
+<details>
+<summary>Can I use another version or a test build?</summary>
+
+Yes. Click **Use my own link** and paste the GitHub page of the project or of one release. It works with valinet's releases, and with
+others that are packed the same way (2026.12.24 or newer). JayJay's newest one, 2026.12.14, is too old for a stick. The app checks that
+the download is complete, not that the version is good.
+</details>
 
 ## What is tested
 
@@ -88,48 +145,32 @@ stick may do nothing.
 | Connect, install, restart and the 2-minute check with this app | Not on a real car yet |
 | Back to previous version, uninstall and save logs with this app | Not on a real car yet |
 | Unlock SSH with this app | Not on a real car yet |
-| Install with a USB stick | Not on a real car yet |
+| Update CarPlay in the car with a USB stick | Tested |
+| First install with a USB stick | Not on a real car yet |
 
-On 28 December 2026 a USB stick updated a 2013 F10 from 2026.12.13.40 to 2026.12.25.154 without a cable. It was made with a
-[script for old versions](tools/old_version_stick.py), not with the button of the app.
+"Tested" with a USB stick means one car so far, my 2013 F10. On 28 December 2026 a stick from this app updated it from 2026.12.25.154 to the
+test build 2026.12.28.182. Earlier that day a stick from a [script for old versions](tools/old_version_stick.py) had updated it from
+2026.12.13.40.
 
-"Reported by owners" means with valinet's own installer: [133 reports, 118 of them working](https://github.com/valinet/nbt-aacp/blob/main/docs/COMPATIBILITY.md)
-(24 December 2026).
-
-## If something goes wrong
-
-- **Nothing changed after the stick:** most often iDrive has not restarted for real. Do step 4 in the car again, with the stick out.
-  Or this version was in the car already: then there is nothing to do.
-- **Nothing shows up after the restart:** most often REMOTE_HMI is off in the coding. Or the car was switched off before the box was green:
-  then the same stick again does nothing. The way out should be the stick that removes CarPlay, a real restart, then the install stick
-  again. Nobody has tried that in a car yet, so ask first.
-- **The new version does not start properly:** the car leaves it out at the next start and uses the version before, if there is one.
-- **The screen stays black or restarts again and again:** take the stick out, lock the car and keep the key away for 30 minutes, then look
-  again. The car should then leave the new version out. Still bad? Message me before you try anything else.
-- **You want it gone:** click **Remove CarPlay from a car** at the bottom of the app. That makes a stick that removes it. The car needs 2026.12.24 or newer for that. This stick can close SSH
-  that was opened with a HU Tool file.
+"Reported by owners" means with valinet's own installer:
+[133 reports, 118 of them working](https://github.com/valinet/nbt-aacp/blob/main/docs/COMPATIBILITY.md) (24 December 2026).
 
 ## Help
 
-- **Message me:** [TikTok @f10kerm](https://www.tiktok.com/@f10kerm) or [Instagram @f10kerm](https://www.instagram.com/f10kerm/). You need no
-  GitHub account.
-- **On GitHub:** [open an issue](https://github.com/fskop123-lab/easy-aacp-app/issues/new/choose). In the app, **Get help** copies the
-  details to paste there. It worked? Tell us there too.
-- An old version (before 2026.12.24) in the car: [this method](https://github.com/valinet/nbt-aacp/discussions/426), or ask me.
-- Sound, wireless or cluster: [valinet's guide](https://github.com/valinet/nbt-aacp#troubleshooting).
+Message me on [TikTok](https://www.tiktok.com/@f10kerm) or [Instagram](https://www.instagram.com/f10kerm/), @f10kerm. Or
+[open an issue](https://github.com/fskop123-lab/easy-aacp-app/issues/new/choose) here. **Get help** in the app copies the details to paste.
+It worked? Tell me too, with your car and year.
 
-Never post your VIN, or a photo with your number plate on it.
+Never post your VIN or a photo with your number plate. For sound, wireless or cluster problems, see
+[valinet's guide](https://github.com/valinet/nbt-aacp#troubleshooting).
 
-## Who made the software in the car
+## Credits and license
 
-[valinet and contributors](https://github.com/valinet/nbt-aacp), based on
+I made this app. The CarPlay software in the car is by [valinet and contributors](https://github.com/valinet/nbt-aacp), based on
 [JayJay3071's nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) and
 [nanaisu's NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto). Like it? Give them a star.
 
-## License
+Free for noncommercial use, not for sale: [PolyForm Noncommercial 1.0.0](LICENSE), see [NOTICE.md](NOTICE.md). Not affiliated with BMW,
+Apple or Google.
 
-Free for noncommercial use: [PolyForm Noncommercial 1.0.0](LICENSE), see [NOTICE.md](NOTICE.md). Not for sale. Not affiliated with
-BMW, Apple or Google.
-
-**For developers:** [AGENTS.md](AGENTS.md), [roadmap](docs/ROADMAP.md),
-[how to take over a new release](docs/UPDATING.md).
+For developers: [AGENTS.md](AGENTS.md), [roadmap](docs/ROADMAP.md), [how to take over a new release](docs/UPDATING.md).
