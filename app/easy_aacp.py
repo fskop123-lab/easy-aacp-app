@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Easy AACP: CarPlay and Android Auto for BMW's NBT and CIC screens, with a USB stick or a cable (unofficial).
+"""Easy AACP: CarPlay and Android Auto for BMW's NBT screen, with a USB stick or a cable (unofficial).
 
     1 Download   the newest official release from GitHub, checked against its SHA-256 sums, kept for use without internet
     2 Connect    finds the head unit on the ENET cable (port 22, or 31 as HU Tool sets it) and says what is wrong if not
@@ -31,6 +31,7 @@ import threading
 import time
 import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 import zipfile
@@ -44,11 +45,10 @@ import usb_stick
 from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVEN, InstallError
 
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta3'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta4'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
-STICK_FILE = 'disable_aacp.txt'        # as valinet's loader looks for it (src/idrive/aa_loader.c), in these places:
-STICK_PLACES = ('/fs/usb0', '/fs/usb1')
+STOP_FILE = 'disable_aacp.txt'         # valinet's loader is meant to start nothing when a stick has it: not one to install with
 LONG = 180                             # seconds: both waits at a restart are about 2 minutes, then it is worth a word
 LATEST = 'https://api.github.com/repos/valinet/nbt-aacp/releases/latest'
 RELEASES = 'https://api.github.com/repos/valinet/nbt-aacp/releases?per_page=100'
@@ -58,7 +58,11 @@ TAGGED = 'https://api.github.com/repos/valinet/nbt-aacp/releases/tags/'
 NEWEST = (2026, 12, 14, 48)
 OLDEST = (2026, 12, 8)                 # releases before that are packed another way: use_release() refuses them
 DOWNLOADS = 'https://github.com/valinet/nbt-aacp/releases/download/'
+OFFICIAL = 'valinet/nbt-aacp'            # a pasted link to anything else is asked about first
+# the owner of this app, for people without a GitHub account
+CONTACT = (('TikTok', 'https://www.tiktok.com/@f10kerm'), ('Instagram', 'https://www.instagram.com/f10kerm/'))
 MAX_DOWNLOAD = 100 * 1024 * 1024
+MAX_UNPACKED = 300 * 1024 * 1024
 PORTS = (22, 31)                       # 31: SSH unlocked with a USB file made by HU Tool (README, Requirements)
 MAIN_PLUGIN = 'libNbtAndroidAutoMain.so'
 
@@ -74,6 +78,8 @@ INSTALLERS = (
     'bab956224040ef5d456f6e501872708e5df536bdd565edb420ab342e13920297',     # 2026-12-08
 )
 INSTALLER_MARK = 'installer.sha256'     # next to a release's payload/: which one it came with
+ZIP_MARK = 'zip.sha256'                  # and the download it was unpacked from
+STICK_MARK = 'stick.sha256'             # and how that one makes USB sticks (usb_stick.stick_code)
 
 # Files boot.sh looks for in the package folder. Only the ones the installed version's boot.sh names are offered.
 OPTIONS = [
@@ -86,11 +92,11 @@ CLUSTERS = [('', 'Detect by itself (normal)'), ('cluster-6wa', 'Always 6WA'), ('
 # (heading, [(what, in bold; the rest)])
 NEEDS = [
     ('Once per car', [
-        ('The original NBT (iDrive 4), or a CIC with the wide screen.', 'Not NBT Evo. "Does it work in my car?" tells you in a '
+        ('The original NBT (iDrive 4).', 'Not NBT Evo, and the CIC is coming soon. "Does it work in my car?" tells you in a '
          'minute.'),
         ('Only for the cable: SSH unlocked.', 'Not sure? Just try step 2, it tells you. If it is locked, use "Unlock SSH (first time)".'),
-        ('REMOTE_HMI and TERMINAL_UI on in the coding.', 'Not sure? Install first, this app tells you after the restart. '
-         'If they are off, turn them on with a coding tool such as E-Sys. This app cannot do that.')]),
+        ('Coding: REMOTE_HMI on.', 'Many cars have it on already. If it is off, nothing shows up: turn it on once with a coding '
+         'tool such as E-Sys, this app cannot. Leave TERMINAL_UI as it is: turning it on gave some owners a black screen.')]),
     ('Every time', [
         ('A USB stick, or a laptop and an ENET cable.', 'Stick: empty, FAT32, 32 GB or less. Cable: from the OBD port to the network port. Bluetooth and Wi-Fi OBD dongles do not '
          'work.'),
@@ -98,8 +104,8 @@ NEEDS = [
         ('A good USB cable for the phone.', 'One that carries data, not only power.')]),
     ('Good to know', [
         ('Experimental, at your own risk.', 'This changes your head unit.'),
-        ('Emergency USB stick.', 'Plugged in while iDrive restarts, it keeps everything of this project switched off. The '
-         'code for it is there, but no car has confirmed it yet: do not rely on it alone.')]),
+        ('Two versions fit in the car.', 'A new one that crashes in its first 2 minutes is left out at the next start, and the one '
+         'before runs again.')]),
 ]
 
 # What is proven and what is not: (what, 'yes' tried on a car by us, 'others' owners report it with valinet's own
@@ -110,8 +116,7 @@ TESTED = [
     ('Connect, install, restart and the 2-minute check with this app', 'no'),
     ('Back to previous version, uninstall and save logs with this app', 'no'),
     ('Unlock SSH with this app', 'no'),
-    ('Emergency USB stick', 'no'),
-    ('Install with a USB stick, NBT and CIC', 'no'),
+    ('Install with a USB stick', 'no'),
 ]
 TESTED_WORDS = {'yes': 'Tested', 'others': 'Reported by owners', 'no': 'Not on a real car yet'}
 
@@ -123,7 +128,7 @@ LICENSE = ('Free for noncommercial use, under the PolyForm Noncommercial License
            '(https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)\n\n'
            'This window is an unofficial front end. The car software and the installer in it are by valinet and '
            'contributors: https://github.com/valinet/nbt-aacp\n'
-           'For the CIC: wdijahah (github.com/wdijahah/bmw-cic-mmi) and josemalm32 (github.com/josemalm32/bmw-cic-androidauto)\n\n'
+           '\n'
            'In this app: Python, Tcl/Tk, paramiko (LGPL 2.1) and the libraries it needs. BMW, CarPlay and Android Auto are '
            'trademarks of their owners, who have nothing to do with this app.')
 
@@ -137,8 +142,8 @@ def full_texts():
     return '\n\n'.join(texts)
 
 
-NOT_LOADED = ('The files are on the head unit, but iDrive did not load them. Most likely REMOTE_HMI and TERMINAL_UI are '
-              'not active in the coding: see "What do I need?". Turn them on, then restart iDrive.')
+NOT_LOADED = ('The files are on the head unit, but iDrive did not load them. Most likely REMOTE_HMI is not active in the '
+              'coding: see "What do I need?". Turn it on, then restart iDrive.')
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -146,6 +151,10 @@ NOT_LOADED = ('The files are on the head unit, but iDrive did not load them. Mos
 def cache_dir():
     base = os.environ.get('LOCALAPPDATA') if sys.platform == 'win32' else os.environ.get('XDG_CACHE_HOME')
     return Path(base or Path.home() / '.cache') / 'easy-aacp'
+
+
+class NotDownloaded(InstallError):
+    """The internet was in the way, not the release."""
 
 
 class Damaged(InstallError):
@@ -164,7 +173,7 @@ def why(exc):
     if isinstance(exc, (ValueError, ssl.SSLError)) or isinstance(getattr(exc, 'reason', None), ssl.SSLError):
         return ('No safe connection to GitHub. On hotel or guest Wi-Fi: open a web browser and sign in there first. Also '
                 'check the date of this computer')
-    return 'No internet (%s)' % getattr(exc, 'reason', exc)
+    return 'No internet. Check the connection of this computer, then try again (%s)' % getattr(exc, 'reason', exc)
 
 
 def ask_github(url, fetch):
@@ -320,17 +329,34 @@ def newer_installer(folder):
         return False                    # downloaded by an earlier version of this app: not known
 
 
+def safe_manifest(path):
+    """Refuses a list of files that points out of its own folder: opening a path such as //server/x would make Windows sign in
+    at that server."""
+    try:
+        files = json.loads(path.read_text(encoding='utf-8'))['files']
+        names = [f['source'] for f in files] + [f['target'] for f in files]
+        good = all(isinstance(n, str) and n and '\\' not in n and ':' not in n and '..' not in n.split('/') for n in names)
+        good = good and not any(f['source'].startswith('/') for f in files)
+    except (ValueError, LookupError, TypeError, AttributeError):
+        good = False
+    if not good:
+        raise InstallError('The list of files in this download is not one this app can trust. It was not used.')
+
+
 def unpack(data, folder):
     """The payload/ folder of the release's -python.zip into folder. The scripts in the zip are left out: only this
     app's own copy of the installer runs. Which one was in there is written down for newer_installer()."""
-    folder, mark = Path(folder), 'none'
+    folder, mark, stick = Path(folder), 'none', 'none'
     part = folder.with_name(folder.name + '.part')
     shutil.rmtree(part, ignore_errors=True)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if sum(info.file_size for info in archive.infolist()) > MAX_UNPACKED:
+            raise InstallError('The download is far too large when unpacked. It was not used.')
         for info in archive.infolist():
             parts = PurePosixPath(info.filename.replace('\\', '/')).parts
             if not info.is_dir() and 'payload' not in parts and parts[-1:] == ('nbt_aa_installer.py',):
-                mark = hashlib.sha256(archive.read(info).replace(b'\r\n', b'\n')).hexdigest()
+                script = archive.read(info)
+                mark, stick = hashlib.sha256(script.replace(b'\r\n', b'\n')).hexdigest(), usb_stick.stick_code(script)
             if info.is_dir() or 'payload' not in parts:
                 continue
             inside = parts[parts.index('payload'):]
@@ -341,7 +367,10 @@ def unpack(data, folder):
             target.write_bytes(archive.read(info))
     if not (part / 'payload' / 'manifest.json').is_file():
         raise InstallError('The download has no install files in it.')
+    safe_manifest(part / 'payload' / 'manifest.json')
+    (part / ZIP_MARK).write_text(hashlib.sha256(data).hexdigest() + '\n')
     (part / INSTALLER_MARK).write_text(mark + '\n')
+    (part / STICK_MARK).write_text(stick + '\n')
     shutil.rmtree(folder, ignore_errors=True)
     os.replace(part, folder)
 
@@ -398,6 +427,151 @@ def recommended(releases):
     return next((r for r in releases if not r.get('prerelease')), releases[0])
 
 
+def stick_releases(fetch=fetch):
+    """The releases worth a look for a USB stick, newest first: no test versions, nothing before usb_stick.NBT_TAG."""
+    return sorted((r for r in ask_github(RELEASES, fetch) if isinstance(r, dict) and not r.get('draft') and not r.get('prerelease')
+                   and re.fullmatch(r'v\d[0-9A-Za-z.\-]+', str(r.get('tag_name', '')))
+                   and version_key(r['tag_name']) >= version_key(usb_stick.NBT_TAG)
+                   and any(str(a.get('name', '')).endswith('-python.zip') for a in r.get('assets', []))),
+                  key=lambda r: version_key(r['tag_name']), reverse=True)
+
+
+def stick_ready(folder):
+    """True when this downloaded release can go on a stick: its installer makes sticks the way ours does, and we know a
+    place for every file. The one of usb_stick.NBT_TAG was looked at by a person."""
+    folder = Path(folder)
+    try:
+        if folder.name != usb_stick.NBT_TAG and (folder / STICK_MARK).read_text().strip() != usb_stick.STICK_CODE:
+            return False
+        manifest = json.loads((folder / 'payload' / 'manifest.json').read_text(encoding='utf-8'))
+        if manifest.get('layout') != 'slots':
+            return False
+        usb_stick.fits_stick(manifest)
+        return True
+    except (InstallError, usb_stick.v150.InstallError, OSError, ValueError, LookupError, TypeError, AttributeError):
+        return False
+
+
+def whole(folder, log):
+    """True when every file of this downloaded release is there and undamaged."""
+    try:
+        use_release(folder)
+        return True
+    except InstallError as exc:
+        log(str(exc))
+        return False
+
+
+def get_stick_release(log, fetch=fetch, cache=None, progress=None, tries=3):
+    """The folder of the newest release a USB stick can be made of. valinet changed how that works? Then the one before."""
+    cache = Path(cache or cache_dir())
+    here = sorted((p.parent.parent for p in cache.glob('v*/payload/manifest.json') if not p.parent.parent.suffix == '.part'
+                   and version_key(p.parent.parent.name) >= version_key(usb_stick.NBT_TAG) and stick_ready(p.parent.parent)),
+                  key=lambda p: version_key(p.name), reverse=True)
+    before = engine.payload_dir
+    try:
+        try:
+            releases = stick_releases(fetch)
+            for release in releases[:tries]:
+                try:
+                    folder = get_release(release, log, progress, cache, fetch)[0]
+                except NotDownloaded:
+                    raise
+                except (InstallError, zipfile.BadZipFile) as exc:
+                    log('%s: %s' % (release['tag_name'], exc))
+                    continue
+                if stick_ready(folder):
+                    return folder
+                log('%s makes sticks in a way this app does not know yet. Using the one before.' % release['tag_name'])
+        except (NotDownloaded,) + TROUBLE as exc:
+            here = [p for p in here if whole(p, log)]
+            if not here:
+                raise exc if isinstance(exc, InstallError) else NotDownloaded('%s.' % why(exc))
+            log('%s Using the version already here.' % (exc if isinstance(exc, InstallError) else why(exc) + '.'))
+            # GitHub did not answer: any of them. Else not one that valinet has taken back since then
+            return here[0]
+        here = [p for p in here if p.name in [r['tag_name'] for r in releases] + [usb_stick.NBT_TAG] and whole(p, log)]
+        if here:
+            return here[0]
+        return get_tagged(usb_stick.NBT_TAG, log, progress, cache, fetch)[0]
+    finally:
+        engine.payload_dir = before         # the steps with the cable go on with the release chosen there
+
+
+TAG = r'[0-9A-Za-z][\w.+\-]*'
+PACKAGE = r'(?i).*(-python\.zip|-python-.*\.zip)'        # the Python version of a release: valinet's name for it, and JayJay3071's
+
+
+def read_link(text):
+    """What a pasted link points to: ('owner/repository', tag, or None for its newest version). No internet needed."""
+    text = text.strip().strip('<>"\'')
+    try:
+        link = urllib.parse.urlsplit(text if '://' in text else 'https://' + text)
+        host, parts = (link.hostname or '').lower(), [urllib.parse.unquote(p) for p in link.path.split('/') if p]
+    except ValueError:
+        host, parts = '', []
+    if host not in ('github.com', 'www.github.com'):
+        raise InstallError('That is not a link to GitHub. It has to start with https://github.com/')
+    if len(parts) < 2 or not re.fullmatch(r'[0-9A-Za-z\-]+', parts[0]) or not re.fullmatch(r'[\w\-][\w.\-]*', parts[1]):
+        raise InstallError('That link does not lead to a project. Copy the whole address from the browser.')
+    where, rest = '%s/%s' % (parts[0], parts[1][:-4] if parts[1].endswith('.git') else parts[1]), parts[2:]
+    if rest in ([], ['releases'], ['releases', 'latest']):
+        return where, None
+    if len(rest) == 3 and rest[:2] == ['releases', 'tag'] or len(rest) == 4 and rest[:2] == ['releases', 'download']:
+        if re.fullmatch(TAG, rest[2]):
+            return where, rest[2]
+    raise InstallError('There is no finished version behind that link. On the page of the project click "Releases", then the name '
+                       'of the version, and copy that address.')
+
+
+def can_stick(folder):
+    """Raises InstallError when this downloaded version cannot be installed with a stick made by this app."""
+    folder = Path(folder)
+    manifest = json.loads((folder / 'payload' / 'manifest.json').read_text(encoding='utf-8'))
+    try:
+        usb_stick.fits_stick(manifest)
+        loader = next(f['source'] for f in manifest['files'] if f['target'].endswith('/NbtAndroidAuto/libNbtAndroidAuto.so'))
+        updates = b'NbtAndroidAutoUpdate' in (folder / 'payload' / loader).read_bytes()
+    except (usb_stick.v150.InstallError, LookupError, StopIteration, TypeError, AttributeError) as exc:
+        raise InstallError('This version has files this app has no place for (%s).' % exc)
+    if not updates:
+        raise InstallError('This version cannot be installed with a stick. That needs one that is made for it: valinet\'s from '
+                           '2026.12.24 on, or one of another maker that is based on it.')
+    made = (folder / STICK_MARK).read_text().strip()
+    if made not in (usb_stick.STICK_CODE, 'none'):      # none: a test build that comes without an installer
+        raise InstallError('This version makes its stick in a way this app does not know yet. Get a newer Easy AACP, or use the '
+                           'installer of that project.')
+
+
+def get_linked(link, log, progress=None, cache=None, fetch=fetch):
+    """The folder with the version a pasted link points to, downloaded and checked."""
+    where, tag = read_link(link)
+    page, before = 'https://api.github.com/repos/%s/releases' % where, engine.payload_dir
+    try:
+        if tag:
+            release = ask_github(page + '/tags/' + urllib.parse.quote(tag), fetch)
+        else:
+            usable = [r for r in ask_github(page + '?per_page=30', fetch) if isinstance(r, dict) and not r.get('draft')
+                      and any(re.fullmatch(PACKAGE, str(a.get('name', ''))) for a in r.get('assets', []))]
+            if not usable:
+                raise InstallError('This project has no version for the NBT that this app can use.')
+            usable.sort(key=lambda r: str(r.get('published_at') or ''), reverse=True)     # GitHub's own order is not by time
+            release = recommended(usable)
+        folder = get_release(release, log, progress, cache, fetch, where)[0]
+        can_stick(folder)
+        return folder
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise InstallError('GitHub does not know that version. Copy the link again, the whole of it.')
+        raise InstallError('%s.' % why(exc))
+    except zipfile.BadZipFile:
+        raise InstallError('The file behind that link is not a package this app can use.')
+    except TROUBLE as exc:
+        raise InstallError('%s.' % why(exc))
+    finally:
+        engine.payload_dir = before
+
+
 def app_key(version):
     """1.0-beta1 < 1.0-beta2 < 1.0 < 1.0.1 < 1.1; None when it is no version of this app."""
     found = re.fullmatch(r'(\d+)\.(\d+)(?:\.(\d+))?(?:-beta(\d+))?', version)
@@ -416,44 +590,63 @@ def newer_app(fetch=fetch):
     return newest[1] if newest[0] > app_key(VERSION) else None
 
 
-def get_release(release, log, progress=None, cache=None, fetch=fetch):
-    """Download this release unless it is here already. Returns (folder, version, note)."""
+def get_release(release, log, progress=None, cache=None, fetch=fetch, linked=None):
+    """Download this release unless it is here already. Returns (folder, version, note). linked: 'owner/repository' of a pasted
+    link. Its folder has another kind of name, so that nothing else in this app takes that version by itself."""
     cache = Path(cache or cache_dir())
     tag = str(release.get('tag_name', ''))
-    if not re.fullmatch(r'v[0-9A-Za-z.\-]+', tag):
+    if not re.fullmatch(TAG if linked else r'v[0-9A-Za-z.\-]+', tag):
         raise InstallError('GitHub answered with a release name this app does not understand: %r' % tag)
-    folder = cache / tag
+    folder = cache / ('link--%s--%s' % (linked.replace('/', '--'), tag) if linked else tag)
+    downloads = 'https://github.com/%s/releases/download/' % linked if linked else DOWNLOADS
+    asset = next((a for a in release.get('assets', [])
+                  if re.fullmatch(PACKAGE if linked else r'.*-python\.zip', str(a.get('name', '')))), None)
     if (folder / 'payload' / 'manifest.json').is_file() and (folder / INSTALLER_MARK).is_file():
-        try:
-            return folder, use_release(folder), 'already the newest'
-        except InstallError as exc:
-            log('%s: downloading it again' % exc)
-    asset = next((a for a in release.get('assets', []) if str(a.get('name', '')).endswith('-python.zip')), None)
+        now = str(asset.get('digest') or '').split(':')[-1].lower() if linked and asset else ''
+        if now and not ((folder / ZIP_MARK).is_file() and (folder / ZIP_MARK).read_text().strip() == now):
+            log('The file behind this link is another one than last time: downloading it again')
+        else:
+            try:
+                return folder, use_release(folder), 'already the newest'
+            except InstallError as exc:
+                log('%s: downloading it again' % exc)
     if not asset:
         raise InstallError('This release has no package this app can use.')
     name = asset['name']
-    sums, part = {}, None
+    if linked and not re.fullmatch(r'[\w.+\-]+', name):
+        raise InstallError('This release has a file with a name this app does not understand: %r' % name)
+    sums, part, told = {}, None, str(asset.get('digest') or '').split(':')[-1].lower()
     try:
-        for line in fetch(DOWNLOADS + tag + '/SHA256SUMS.txt').decode('utf-8', 'replace').splitlines():
+        try:
+            listed = fetch(downloads + tag + '/SHA256SUMS.txt')
+        except urllib.error.HTTPError as exc:
+            if not (linked and told and exc.code == 404):       # a test build without the list: GitHub's own checksum is enough
+                raise
+            listed = b''
+        for line in listed.decode('utf-8', 'replace').splitlines():
             words = line.split()
             if len(words) >= 2:
                 sums[words[-1].lstrip('*')] = words[0].lower()
         log('Downloading %s' % name)
         cache.mkdir(parents=True, exist_ok=True)
-        part = cache / ('%s.%s.download' % (tag, re.sub('[^0-9a-f]', '', sums.get(name, ''))[:12]))
-        data = fetch(DOWNLOADS + tag + '/' + name, progress, part)
+        part = cache / ('%s.%s.download' % (folder.name, re.sub('[^0-9a-f]', '', sums.get(name, told if linked else ''))[:12]))
+        data = fetch(downloads + tag + '/' + name, progress, part)
     except TROUBLE as exc:
         kept = part.stat().st_size if part and part.is_file() else 0
-        raise InstallError('The download stopped. %s.%s' % (
+        raise NotDownloaded('The download stopped. %s.%s' % (
             why(exc), '\nNext: try again. The %.1f MB that are here are kept, it goes on from there.' % (kept / 1e6)
             if kept else ''))
     digest = hashlib.sha256(data).hexdigest()
-    wanted = {sums.get(name), str(asset.get('digest') or 'sha256:' + digest).split(':')[-1].lower()}
+    wanted = {sums.get(name, told if linked else None), told or digest}
     if wanted != {digest}:
         part.unlink(missing_ok=True)
         raise InstallError('The download does not match its checksum. Try again.')
     log('Checksum OK: %s' % digest)
-    unpack(data, folder)
+    try:
+        unpack(data, folder)
+    except OSError as exc:
+        raise NotDownloaded('The download is fine, but it could not be saved on this computer (%s). Is the disk full, or does an '
+                            'antivirus program block it?' % (exc.strerror or exc))
     for kept in cache.glob('*.download'):
         kept.unlink(missing_ok=True)
     return folder, use_release(folder), 'downloaded'
@@ -468,6 +661,145 @@ def drive_kind(drive):
     windows, root, name = ctypes.windll.kernel32, Path(drive).resolve().anchor, ctypes.create_unicode_buffer(64)
     told = windows.GetVolumeInformationW(root, None, 0, None, None, None, name, len(name))
     return windows.GetDriveTypeW(root), name.value.upper() if told else ''
+
+
+def stick_here():
+    """The drive of the USB stick when exactly one is plugged in: the window to choose it opens there. Else None."""
+    if sys.platform != 'win32':
+        return None
+    import ctypes
+    windows = ctypes.windll.kernel32
+    there = windows.GetLogicalDrives()
+    found = [letter + ':\\' for i, letter in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+             if there >> i & 1 and windows.GetDriveTypeW(letter + ':\\') == 2]
+    found = [root for root in found if os.path.isdir(root)]        # not a card reader without a card
+    return found[0] if len(found) == 1 else None
+
+
+def _ask_drive(root, codes, tries=1, first=None):
+    """Sends these commands (IOCTL number, bytes to send, bytes of the answer) to a drive. The last answer, or None when one of
+    them failed. The first one is tried again for a while: another program can still be looking at the drive."""
+    import ctypes
+    windows = ctypes.WinDLL('kernel32', use_last_error=True)
+    windows.CreateFileW.restype = ctypes.c_void_p
+    windows.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p]
+    windows.DeviceIoControl.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p,
+                                        ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p]
+    windows.FlushFileBuffers.argtypes = windows.CloseHandle.argtypes = [ctypes.c_void_p]
+    write = any(code != 0x7405C for code, _, _ in codes)
+    drive = windows.CreateFileW('\\\\.\\' + root[:2], 0xC0000000 if write else 0x80000000, 3, None, 3, 0, None)     # shared, existing
+    if drive in (None, ctypes.c_void_p(-1).value):
+        return None
+    try:
+        if write:
+            windows.FlushFileBuffers(drive)
+        answer = b''
+        for i, (code, sent, size) in enumerate(codes):
+            for again in range(tries if not i else 1):
+                got, count = ctypes.create_string_buffer(size or 1), ctypes.c_ulong()
+                if windows.DeviceIoControl(drive, code, sent or None, len(sent), got if size else None, size, ctypes.byref(count), None):
+                    break
+                time.sleep(0.4)
+            else:
+                return None
+            answer = got.raw[:count.value]
+        return answer
+    finally:
+        windows.CloseHandle(drive)
+
+
+def _length(root):
+    """The size of a drive that has no format, 0 when Windows does not say."""
+    answer = _ask_drive(root, [(0x7405C, b'', 8)])          # IOCTL_DISK_GET_LENGTH_INFO
+    return int.from_bytes(answer, 'little') if answer else 0
+
+
+def eject(root):
+    """Like "Eject" in Windows: everything is written, and the stick can be pulled out. False: Windows did not let it go."""
+    if sys.platform != 'win32' or drive_kind(root)[0] != 2:
+        return False
+    # lock it (nobody else uses it), take it off, let it out, eject: the way Microsoft describes it
+    return _ask_drive(root, [(0x90018, b'', 0), (0x90020, b'', 0), (0x2D4804, b'\0', 0), (0x2D4808, b'', 0)], tries=12) is not None
+
+
+def plugged(root):
+    """True while Windows still has this drive letter: also after eject(), until somebody pulls the stick out."""
+    if sys.platform != 'win32':
+        return False
+    import ctypes
+    return bool(ctypes.windll.kernel32.GetLogicalDrives() >> ord(root[0].upper()) - 65 & 1)
+
+
+FORMAT_LIMIT = 32 * 1024 ** 3               # Windows makes no FAT32 above that
+
+
+def not_to_format(stick, there, kind, system):
+    """Why this stick must not be formatted, or None. stick: the one the owner said yes to; there: sticks() now; kind: what
+    Windows says about that drive now (2: a stick); system: the drive of Windows. Only answers, touches nothing."""
+    now = next((s for s in there if s[0] == stick[0]), None)
+    if not now or (now[1], now[2], now[4], now[5]) != (stick[1], stick[2], stick[4], stick[5]):
+        return 'That is not the same stick any more. Nothing was deleted. Look which one is plugged in, then try again.'
+    if kind != 2 or stick[0][:2].lower() == system[:2].lower() or not 0 < now[4] <= FORMAT_LIMIT:
+        return 'This app only formats USB sticks of up to 32 GB. Nothing was deleted.'
+    return None
+
+
+def format_stick(stick, log):
+    """Formats the stick the owner has said yes to (an entry of sticks()) as FAT32, which deletes what is on it. Looks again
+    first that it is still that very one: another stick can have its letter by now."""
+    root = stick[0]
+    refused = not_to_format(stick, sticks(), drive_kind(root)[0], os.environ.get('SystemDrive', 'C:'))
+    if refused:
+        raise InstallError(refused)
+    import ctypes
+    heard_of, told = [], ctypes.WINFUNCTYPE(ctypes.c_ubyte, ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p)
+
+    def heard(what, _, info):
+        if what == 11:                      # done, and whether it worked
+            what = 'done' if info and ctypes.cast(info, ctypes.POINTER(ctypes.c_ubyte))[0] else 'failed'
+        heard_of.append(what)
+        return 1
+    heard = told(heard)
+    windows = ctypes.windll.LoadLibrary('fmifs.dll')        # what the Format window of Windows uses itself
+    windows.FormatEx.restype = None
+    windows.FormatEx.argtypes = [ctypes.c_wchar_p, ctypes.c_int, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_int, ctypes.c_ulong, told]
+    log('Formatting %s as FAT32' % root)
+    for _ in range(10):
+        heard_of.clear()
+        windows.FormatEx(root, 11, 'FAT32', 'CARPLAY', 1, 0, heard)        # 11: a removable drive. 1: quick
+        if 'done' in heard_of or 8 not in heard_of:
+            break
+        time.sleep(1)                       # 8: in use. Windows itself looks at a stick for a while after it is plugged in
+    if 'done' not in heard_of or drive_kind(root) != (2, 'FAT32'):
+        log('Format: Windows says %s' % sorted(set(map(str, heard_of))))
+        raise InstallError('This stick is write-protected. Look for a small switch on it, or take another one.' if 7 in heard_of else
+                           'Another program is using this stick. Close its files and windows, then try again.' if 8 in heard_of else
+                           'Windows could not format this stick. Take another one.')
+    log('Formatted: %s' % root)
+
+
+def sticks():
+    """The USB sticks that are plugged in: (drive, name, format, free bytes, size, number of this format). Size 0: not known."""
+    if sys.platform != 'win32':
+        return []
+    import ctypes
+    windows, found = ctypes.windll.kernel32, []
+    there, before = windows.GetLogicalDrives(), windows.SetErrorMode(1)     # 1: no window about a reader without a card
+    try:
+        for i in range(26):
+            root = chr(65 + i) + ':\\'
+            if not there >> i & 1 or windows.GetDriveTypeW(root) != 2:
+                continue
+            name, kind, number = ctypes.create_unicode_buffer(261), ctypes.create_unicode_buffer(261), ctypes.c_ulong()
+            free, size = ctypes.c_ulonglong(), ctypes.c_ulonglong()
+            if windows.GetVolumeInformationW(root, name, 261, ctypes.byref(number), None, None, kind, 261):
+                windows.GetDiskFreeSpaceExW(root, ctypes.byref(free), ctypes.byref(size), None)
+                found.append((root, name.value, kind.value, free.value, size.value, number.value))
+            elif windows.GetLastError() == 1005:         # a stick without a format Windows knows
+                found.append((root, '', '?', 0, _length(root), 0))
+    finally:
+        windows.SetErrorMode(before)
+    return found
 
 
 def check_stick(drive):
@@ -494,23 +826,6 @@ def check_stick(drive):
     except OSError as exc:
         raise InstallError('The stick could not be read (%s). Is it still in?' % (exc.strerror or exc))
     return drive, names
-
-
-def make_stop_stick(drive):
-    """The file valinet's loader looks for at the root of a USB stick: with it nothing of the project is loaded. Only adds
-    this one file. Returns its path."""
-    drive, names = check_stick(drive)
-    if any(re.fullmatch(r'UPD\w*\.BIN', name, re.IGNORECASE) for name in names):
-        raise InstallError('There is an update file (UPD...) on this stick, and the car could start it again. Use another '
-                           'stick.')
-    target = drive / STICK_FILE
-    try:
-        with open(target, 'ab') as file:
-            file.flush()
-            os.fsync(file.fileno())
-    except OSError as exc:
-        raise InstallError('The stick could not be written (%s). Is it write-protected?' % (exc.strerror or exc))
-    return target
 
 
 def private(text):
@@ -603,30 +918,29 @@ def read_car(nbt):
     """What is on the head unit. Only reads."""
     unlock.require_nbt(nbt)
     running, selected = engine.slot_state(nbt)
-    versions, broken, stick = {}, None, any(exists(nbt, '%s/%s' % (place, STICK_FILE)) for place in STICK_PLACES)
+    versions, broken = {}, None
     for slot in 'ab':
         if exists(nbt, '%s/slot-%s/%s' % (RT_DIR, slot, MAIN_PLUGIN)):
             text = nbt.run("cat '%s/slot-%s/version'" % (RT_DIR, slot), check=False)[1].decode('ascii', 'replace')
             versions[slot] = text.strip().split('\n')[0] or 'unknown version'
     if selected != running and selected in versions and exists(nbt, '%s/slot-%s/%s' % (RT_DIR, selected, SLOT_MARK)):
         broken = versions.pop(selected)     # half written, or it crashed: iDrive does not start it, so neither offer that
-    return {'running': running, 'selected': selected, 'versions': versions, 'broken': broken, 'stick': stick,
-            'off': None if running else switched_off(nbt, stick)}
+    return {'running': running, 'selected': selected, 'versions': versions, 'broken': broken,
+            'off': None if running else switched_off(nbt)}
 
 
 # Why the loader started nothing on purpose: (what step 2 says, what to do now)
 OFF = {
-    'stick': ('switched off by the emergency stick', 'take the emergency stick out, then restart iDrive'),
     'file': ('switched off, as after an uninstall that was not finished', 'install again, or uninstall'),
     'over': ('switched off until iDrive starts again', 'restart iDrive'),
 }
 
 
-def switched_off(nbt, stick):
+def switched_off(nbt):
     """A key of OFF, or None: the loader says of this start that it was told to load nothing (aa_loader.c, info())."""
     if 'running=disabled' not in nbt.run("cat '%s'" % SLOT_INFO, check=False)[1].decode('ascii', 'replace'):
         return None
-    return 'stick' if stick else 'file' if exists(nbt, '%s/disabled' % RT_DIR) else 'over'
+    return 'file' if exists(nbt, '%s/disabled' % RT_DIR) else 'over'
 
 
 def exists(nbt, path):
@@ -648,7 +962,7 @@ def describe(car):
 
 def install_version(nbt, log):
     """valinet's install, never over the version that is known to run. By itself it writes next to the one that runs NOW;
-    when none does (the emergency stick is in, the coding is gone, iDrive is still starting) it writes into the selected
+    when none does (it is switched off, the coding is gone, iDrive is still starting) it writes into the selected
     slot, whatever is there."""
     (running, selected), slot = engine.slot_state(nbt), None
     has = lambda name: exists(nbt, '%s/slot-%s/%s' % (RT_DIR, selected, name))
@@ -707,10 +1021,8 @@ class SwitchedOff(RuntimeError):
     """iDrive is back and was told to load nothing. Nothing went wrong."""
 
     def __init__(self, car):
-        off, self.car = car['off'], car
-        self.title = 'Emergency stick is in' if off == 'stick' else 'Switched off'
-        super().__init__('iDrive is back, without CarPlay / Android Auto: %s.%s\nNext: %s.' % (
-            OFF[off][0], ' So the stick works.' if off == 'stick' else '', OFF[off][1]))
+        self.car, self.title = car, 'Switched off'
+        super().__init__('iDrive is back, without CarPlay / Android Auto: %s.\nNext: %s.' % OFF[car['off']])
 
 
 def wait_until_good(connect, say, clock=time.monotonic, sleep=time.sleep, down_limit=150, limit=600,
@@ -884,6 +1196,10 @@ def set_style(root, ttk):
     only); the images must be kept, Tk forgets them otherwise."""
     from tkinter import font as tkfont
     scale = max(1.0, root.winfo_fpixels('1i') / 96.0)
+    small = root.winfo_screenheight() / scale / 690.0       # 690: the window with its title bar and the taskbar
+    if small < 1:                                           # a small screen, or a large scaling: all of it a bit smaller
+        scale *= small
+        root.tk.call('tk', 'scaling', float(root.tk.call('tk', 'scaling')) * small)
 
     def px(n):
         return int(round(n * scale))
@@ -919,8 +1235,8 @@ def set_style(root, ttk):
         images.append(picture(root, side, side, back, [(0, 0, side, side, px(radius), fill, line, px(thick))]))
         return images[-1]
 
-    def skin(name, normal, *states):
-        style.element_create(name, 'image', normal, *states, border=px(7), padding=0, sticky='nswe')
+    def skin(name, normal, *states, border=7):
+        style.element_create(name, 'image', normal, *states, border=px(border), padding=0, sticky='nswe')
 
     # the steps: a plain row, and the tinted one of the step to do now
     skin('Now.row', box(c['side'], c['now'], None, 9))
@@ -942,7 +1258,7 @@ def set_style(root, ttk):
         style.map(name, background=[('disabled', back), ('pressed', hover), ('active', hover)],
                   foreground=[('disabled', c['off'])])
 
-    pad, slim = (px(12), px(7)), (px(6), px(4))
+    pad, slim = (px(14), px(8)), (px(6), px(4))
     side, page, now = c['side'], c['page'], c['now']
     button('TButton', side, c['raised'], c['text'], None, c['hover'], pad, base, side)
     button('Accent.TButton', side, c['accent'], c['on_accent'], None, c['accent_hover'], pad, fonts['bold'], side)
@@ -950,24 +1266,64 @@ def set_style(root, ttk):
     button('Quiet.TButton', side, side, c['soft'], None, c['raised'], slim, base, side)
     button('Danger.TButton', side, side, c['muted'], None, c['raised'], slim, base, side)
     button('Page.TButton', page, c['raised'], c['text'], None, c['hover'], pad, base, page)
+    button('Foot.TButton', page, page, c['soft'], c['line'], c['raised'], (px(14), px(7)), base, c['raised'])       # there, but quiet
+    button('Card.Foot.TButton', side, side, c['soft'], c['line'], c['raised'], (px(14), px(7)), base, c['raised'])
+
+    def hand(event):
+        event.widget.configure(cursor='arrow' if event.widget.instate(['disabled']) else 'hand2')
+    for kind in ('TButton', 'TCheckbutton', 'TRadiobutton', 'TCombobox'):
+        root.bind_class(kind, '<Enter>', hand, add='+')
     button('Page.Accent.TButton', page, c['accent'], c['on_accent'], None, c['accent_hover'], pad, fonts['bold'], page)
     button('Here.Quiet.TButton', side, side, c['text'], None, c['raised'], slim, fonts['bold'], side)
+    # the pages for the stick: large buttons, a panel, and a panel to choose
+    wide = (px(24), px(12))
+    for name, back in (('Big.TButton', page), ('Card.Big.TButton', side)):
+        button(name, back, c['raised'], c['text'], None, c['hover'], (px(20), px(12)), fonts['step'], back)
+    for name, back in (('Big.Accent.TButton', page), ('Card.Big.Accent.TButton', side)):
+        button(name, back, c['accent'], c['on_accent'], None, c['accent_hover'], wide, fonts['step'], c['line'])
+    button('Card.Accent.TButton', side, c['accent'], c['on_accent'], None, c['accent_hover'], (px(16), px(9)), fonts['bold'], side)
+    button('Card.TButton', side, c['raised'], c['text'], None, c['hover'], (px(16), px(9)), base, side)
+    card = lambda line, thick=1: box(page, side, line, 12, thick, 40)
+    skin('Card.box', card(side), border=14)
+    style.layout('Card.TFrame', [('Card.box', {'sticky': 'nswe'})])
+    skin('Pick.box', card(c['line']), ('focus', card(c['text'], 2)), ('selected', card(c['lit'], 2)),
+         ('active', card(c['muted'])), border=14)
+    style.layout('Pick.TFrame', [('Pick.box', {'sticky': 'nswe'})])
     for name, back in (('TEntry', side), ('Now.TEntry', now), ('Page.TEntry', page)):
         skin(name + '.skin', box(back, c['field'], c['line']), ('focus', box(back, c['field'], c['lit'], thick=2)))
         style.layout(name, [(name + '.skin', {'sticky': 'nswe', 'children': [
             ('Entry.padding', {'sticky': 'nswe', 'children': [('Entry.textarea', {'sticky': 'nswe'})]})]})])
         style.configure(name, padding=(px(9), px(6)), insertcolor=c['text'], foreground=c['text'],
                         selectbackground=c['accent'], selectforeground=c['on_accent'])
-    for name in ('TRadiobutton', 'TCheckbutton'):
-        style.configure(name, indicatorsize=px(13), indicatormargin=(0, 0, px(8), 0), padding=(0, px(3)),
-                        indicatorbackground=c['field'], indicatorforeground=c['on_accent'],
-                        upperbordercolor=c['muted'], lowerbordercolor=c['muted'])
-        style.map(name, background=[('active', c['side'])], indicatorbackground=[('selected', c['accent'])])
-    for name, fill in (('Bar.trough', c['raised']), ('Bar.pbar', c['lit'])):
-        images.append(picture(root, px(24), px(8), page, [(0, 0, px(24), px(8), px(4), fill, None, 0)]))
-        style.element_create(name, 'image', images[-1], border=(px(4), 0), sticky='nswe')
-    style.layout('Horizontal.TProgressbar', [('Bar.trough', {'sticky': 'ew', 'children': [
-        ('Bar.pbar', {'side': 'left', 'sticky': ''})]})])
+    # the round and the square boxes to choose with: drawn here, ttk's own do not grow with the display
+    def tick_box(back, round_one, on, fill, line, inner):
+        size = px(18)
+        boxes = [(0, 0, size, size, size / 2.0 if round_one else px(4), fill, line, max(1, px(1.5)))]
+        if on and round_one:
+            dot = px(8) + (size - px(8)) % 2            # in the very middle
+            boxes.append(((size - dot) / 2.0, (size - dot) / 2.0, dot, dot, dot / 2.0, inner, None, 0))
+        elif on:                                        # a tick: small dots along its two lines
+            wide, corners = size * 0.13, [(0.26, 0.52), (0.43, 0.69), (0.75, 0.33)]
+            for (x1, y1), (x2, y2) in zip(corners, corners[1:]):
+                for i in range(size + 1):
+                    x, y = x1 + (x2 - x1) * i / size, y1 + (y2 - y1) * i / size
+                    boxes.append((x * size - wide / 2, y * size - wide / 2, wide, wide, wide / 2, inner, None, 0))
+        images.append(picture(root, size + px(9), size, back, boxes))       # with the gap to the words
+        return images[-1]
+
+    for kind in ('Radiobutton', 'Checkbutton'):
+        for prefix, back in (('', side), ('Page.', page)):
+            name, one = prefix + 'T' + kind, kind == 'Radiobutton'
+            style.element_create(name + '.box', 'image', tick_box(back, one, False, c['field'], c['muted'], None),
+                                 ('disabled', 'selected', tick_box(back, one, True, c['line'], None, c['muted'])),
+                                 ('disabled', tick_box(back, one, False, back, c['line'], None)),
+                                 ('selected', tick_box(back, one, True, c['accent'], None, c['on_accent'])),
+                                 ('active', tick_box(back, one, False, c['raised'], c['text'], None)), sticky='')
+            style.layout(name, [(kind + '.padding', {'sticky': 'nswe', 'children': [
+                (name + '.box', {'side': 'left', 'sticky': ''}),
+                (kind + '.focus', {'side': 'left', 'sticky': 'w', 'children': [(kind + '.label', {'sticky': 'nswe'})]})]})])
+            style.configure(name, background=back, foreground=c['text'], padding=(0, px(3)), font=base, focuscolor=back)
+            style.map(name, background=[('active', back)], foreground=[('disabled', c['off'])], focuscolor=[('focus', c['muted'])])
     for name, back in (('Page.Vertical.TScrollbar', page), ('Vertical.TScrollbar', side)):
         thumb = c['line']
         style.layout(name, [('Vertical.Scrollbar.trough', {'sticky': 'ns', 'children': [
@@ -1040,9 +1396,9 @@ BOLD = re.compile('|'.join((
     'iDrive is still starting', 'SSH was never unlocked', 'wait a minute', 'ENET cable in', 'Ignition on',
     '(?:leave the )?ignition on', r'Next: [^\n]+', r'ts&SK412', 'FAT32', 'It ends with an error', '[Ll]eave the stick in',
     'can brick the unit', 'Eject (?:it first|the stick)', r'HU Tool(?: \([^)\n]+\))?', 'Settings > Software update > Update software',
-    'Wait a few minutes', 'wait 30-40 minutes', 'Take the stick out', 'Serial port', 'FeatureInstaller',
+    'Wait a few minutes', 'wait 30-40 minutes', 'Take the stick out', 'That is normal', 'Wait 60 seconds', 'Park outside, engine running', 'First install', 'CarPlay was in the car before', 'box at the bottom is green', 'Serial port', 'FeatureInstaller',
     'OBD / ENET cable', 'get a newer Easy AACP first', 'The stick is ready', 'Only one version is on the car',
-    'VPN off', 'REMOTE_HMI and TERMINAL_UI', 'do not lock the car', 'Leave the cable in', 'type its password',
+    'VPN off', 'REMOTE_HMI', 'do not lock the car', 'Leave the cable in', 'type its password',
     'hold BACK', 'Hold the power button', 'Now restart iDrive', 'Restart iDrive', 'needs internet', 'No internet',
     'wrong user or password', 'Your car still runs', 'No version on your car was changed', 'Nothing was changed on your car',
     'This try changed nothing on your car', 'will not start', 'still trying', 'longer than usual', 'install is complete', r'\b20\d\d\.\d+\.\d+[\w.+-]*\w', r'"[^"\n]+"')))
@@ -1052,7 +1408,7 @@ class Message:
     """The text under the large line: read only, as high as it needs, with the words of BOLD in bold."""
 
     def __init__(self, parent, tk, fonts):
-        self.text = ''
+        self.text, self.more = '', 0            # more: lines of height for the space between its paragraphs
         self.box = tk.Text(parent, height=5, width=20, wrap='word', state='disabled', font=fonts['lead'], relief='flat',
                            borderwidth=0, highlightthickness=0, padx=0, pady=0, background=UI['page'], takefocus=0,
                            foreground=UI['soft'], selectbackground=UI['accent'], selectforeground=UI['on_accent'],
@@ -1074,16 +1430,80 @@ class Message:
 
     def fit(self):
         lines = self.box.tk.call(self.box, 'count', '-displaylines', '1.0', 'end')
-        lines = int(lines[0] if isinstance(lines, tuple) else lines or 1)
+        lines = int(lines[0] if isinstance(lines, tuple) else lines or 1) + self.more
         if int(self.box.cget('height')) != max(5, lines):
             self.box.configure(height=max(5, lines))
+
+
+class Bar:
+    """How far it is: a line that fills up to part (0 to 1), or, when nobody can tell (start), a piece that runs along it."""
+    ROUND = 1.6                             # seconds for one run
+
+    def __init__(self, parent, tk, px):
+        self.high, self.part, self.shown, self.next, self.since = max(4, px(6)), None, 0.0, None, 0.0
+        self.canvas = tk.Canvas(parent, background=UI['page'], highlightthickness=0, height=self.high, width=px(100))
+        high, self.images = self.high, {}
+        for name, back, fill in (('track', UI['page'], UI['raised']), ('edge', UI['page'], UI['lit']), ('in', UI['raised'], UI['lit'])):
+            self.images[name] = picture(parent, high, high, back, [(0, 0, high, high, high / 2.0, fill, None, 0)])
+        self.track = [self.canvas.create_image(0, 0, anchor='nw', image=self.images['track']) for _ in 'ab']
+        self.track.append(self.canvas.create_rectangle(0, 0, 0, 0, width=0, fill=UI['raised']))
+        self.fill = [self.canvas.create_image(0, 0, anchor='nw', image=self.images['in']) for _ in 'ab']
+        self.fill.append(self.canvas.create_rectangle(0, 0, 0, 0, width=0, fill=UI['lit']))
+        self.canvas.bind('<Configure>', lambda event: self.draw())
+        self.canvas.bind('<Destroy>', lambda event: self.stop())
+
+    def start(self):
+        self.stop()
+        self.part, self.shown, self.since = None, 0.0, time.monotonic()
+        self.run()
+
+    def set(self, part):
+        if self.part is None:
+            self.shown = 0.0
+        self.part = min(1.0, max(0.0, part))
+        if self.next is None:
+            self.run()
+
+    def stop(self):
+        if self.next is not None:
+            self.canvas.after_cancel(self.next)
+            self.next = None
+
+    def run(self):
+        if self.part is not None:
+            self.shown += (self.part - self.shown) * 0.2        # glides there, the pieces of a download come in jumps
+        self.draw()
+        self.next = self.canvas.after(16, self.run)
+
+    def ends(self):
+        """Where the lit part begins and ends, 0 to 1."""
+        if self.part is not None:
+            return 0.0, self.shown
+        at = (time.monotonic() - self.since) / self.ROUND % 1.0
+        smooth = lambda x: x * x * (3 - 2 * x)
+        return smooth(max(0.0, (at - 0.3) / 0.7)), smooth(min(1.0, at / 0.7))
+
+    def draw(self):
+        wide, high = self.canvas.winfo_width(), self.high
+
+        def place(items, left, right):
+            self.canvas.coords(items[0], left, 0)
+            self.canvas.coords(items[1], right - high, 0)
+            self.canvas.coords(items[2], left + high // 2, 0, max(left + high // 2, right - high + high // 2), high)
+        place(self.track, 0, wide)
+        begin, end = self.ends()
+        left = int(round(begin * (wide - high)))
+        right = max(left + high, int(round(end * wide)))
+        for item, edge in ((self.fill[0], left == 0), (self.fill[1], right >= wide)):
+            self.canvas.itemconfigure(item, image=self.images['edge' if edge else 'in'])
+        place(self.fill, left, min(wide, right))
 
 
 class Link:
     """The picture on the screen: this laptop, the cable and the head unit, as the app last saw them."""
 
     def __init__(self, parent, tk, px, fonts):
-        self.px, self.fonts, self.phase = px, fonts, 0
+        self.px, self.fonts, self.next, self.dots, self.way = px, fonts, None, [], (0, 0, 0)
         self.version = self.car = self.car_version = ''
         self.state, self.running, self.moving = 'off', False, False
         self.canvas = tk.Canvas(parent, background=UI['page'], highlightthickness=0, height=px(150), width=px(300))
@@ -1102,8 +1522,12 @@ class Link:
         laptop = [(10, 2, 100, 70, 7, dark, line), (0, 76, 120, 8, 4, line, None)]
         unit = [(0, 2, 178, 82, 9, dark, line)]
         self.images = {('laptop', False): draw(120, 86, laptop), ('laptop', True): draw(120, 86, laptop + package),
-                       ('unit', False): draw(178, 86, unit + tiles(False)), ('unit', True): draw(178, 86, unit + tiles(True)),
-                       'dot': draw(10, 10, [(0, 0, 10, 10, 5, UI['lit'], None)])}
+                       ('unit', False): draw(178, 86, unit + tiles(False)),
+                       ('unit', True): draw(178, 86, unit + tiles(True))}
+        # what goes over the cable: small at both ends, so that nothing pops up or vanishes
+        self.beads = [picture(parent, size, size, UI['page'], [(0, 0, size, size, size / 2.0, UI['lit'], None, 0)])
+                      for size in range(px(3), px(9) + 1)]
+        self.canvas.bind('<Destroy>', lambda event: self.halt())
 
     def show(self, **now):
         """version: downloaded here; state: 'off', 'on', 'lost'; car, car_version: the lines under the head unit;
@@ -1115,6 +1539,7 @@ class Link:
         canvas, px = self.canvas, self.px
         width, height = canvas.winfo_width(), canvas.winfo_height()
         canvas.delete('all')
+        self.dots = []
         if width < px(330) or height < px(130):
             return
         margin = max(0, (width - px(520)) // 2)
@@ -1133,18 +1558,31 @@ class Link:
                 canvas.create_line(a, middle, b, middle, fill=colour, width=px(3))
                 canvas.create_line(plug, middle - px(7), plug, middle + px(7), fill=colour, width=px(3))
         if self.moving:
-            for i in range(3):
-                part = (self.phase / 60.0 + i / 3.0) % 1.0
-                canvas.create_image(start + px(5) + (end - start - px(10)) * part, middle, image=self.images['dot'])
+            self.way = start + px(5), end - px(5), middle
+            self.dots = [canvas.create_image(start, middle, image=self.beads[0]) for _ in range(4)]
+            self.move()
         for x, name, below in ((left + px(60), 'This laptop', self.version or 'Nothing downloaded'),
                                (right - px(89), 'Your BMW', self.car_version or self.car)):
             canvas.create_text(x, top + px(98), text=name, fill=UI['text'], font=self.fonts['bold'], anchor='n')
             canvas.create_text(x, top + px(116), text=below, fill=UI['muted'], font=self.fonts['small'], anchor='n')
 
-    def tick(self):
-        if self.moving:
-            self.phase = (self.phase + 1) % 60
-            self.draw()
+    def move(self):
+        """The dots, a little further, as long as something is going over the cable."""
+        self.halt()
+        if not (self.moving and self.dots):
+            return
+        start, end, middle = self.way
+        for i, dot in enumerate(self.dots):
+            part = (time.monotonic() / 2.4 + i / len(self.dots)) % 1.0
+            size = min(1.0, 6 * part, 6 * (1 - part))
+            self.canvas.itemconfigure(dot, image=self.beads[int(round(size * (len(self.beads) - 1)))])
+            self.canvas.coords(dot, start + (end - start) * part, middle)
+        self.next = self.canvas.after(16, self.move)
+
+    def halt(self):
+        if self.next is not None:
+            self.canvas.after_cancel(self.next)
+            self.next = None
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -1234,9 +1672,9 @@ class Unlock:
             self.lines[key] = (label, value)
         self.hint = text(fields, 'small', 'muted', text='Often it is ts&SK412. It is never saved.')
         self.hint.grid(row=4, column=1, sticky='w')
-        self.bar = ttk.Progressbar(page, mode='indeterminate')
-        self.bar.grid(row=4, column=0, sticky='ew')
-        self.bar.grid_remove()
+        self.bar = Bar(page, tk, px)
+        self.bar.canvas.grid(row=4, column=0, sticky='ew')
+        self.bar.canvas.grid_remove()
         foot = tk.Frame(page, background=UI['page'])
         foot.grid(row=5, column=0, sticky='ew', pady=(px(8), 0))
         self.back = ttk.Button(foot, text='Back', style='Page.TButton', command=lambda: self.show(self.page - 1))
@@ -1329,15 +1767,15 @@ class Unlock:
             return
         self.busy = True
         self.show(self.page, message, title)
-        self.bar.grid()
-        self.bar.start(15)
+        self.bar.canvas.grid()
+        self.bar.start()
 
         def ended(show):
             def end(result):
                 self.busy = False
                 if self.alive():
                     self.bar.stop()
-                    self.bar.grid_remove()
+                    self.bar.canvas.grid_remove()
                     show(result)
             return end
         self.app.background(job, ended(done), ended(
@@ -1440,197 +1878,538 @@ class Unlock:
         self.app.do_connect()
 
 
+def amount(size):
+    return '%d MB' % (size // 10 ** 6) if size < 10 ** 9 else '%.0f GB' % (size / 1e9)
+
+
+class Copying:
+    """The picture of this laptop and the stick in it: while files go over (start), and how the stick comes out (out)."""
+    ROUND, BEADS = 2.4, 5                   # seconds from one end to the other, and how many are on the way
+
+    def __init__(self, parent, tk, px, out=False):
+        self.px, self.out, self.next, self.since = px, out, None, time.monotonic()
+        line, dark, thick = UI['muted'], UI['glass'], px(2)
+        draw = lambda w, h, boxes: picture(parent, px(w), px(h), UI['page'], [
+            tuple(px(v) for v in box[:5]) + (box[5], box[6], thick) for box in boxes])
+        self.laptop = draw(190, 124, [(16, 2, 158, 104, 9, dark, line), (0, 112, 190, 10, 5, line, None),
+                                      (79, 38, 32, 32, 7, UI['lit'], None)])
+        # the plug of the stick is on its left: it goes into the side of the laptop
+        self.stick = draw(118, 46, [(2, 10, 32, 26, 3, UI['page'], line), (28, 1, 88, 44, 9, UI['raised'], line),
+                                    (60, 11, 24, 24, 6, UI['lit'], None)])
+        self.sizes = [picture(parent, size, size, UI['page'], [(0, 0, size, size, size / 2.0, UI['lit'], None, 0)])
+                      for size in range(px(3), px(9) + 1)]
+        self.canvas = tk.Canvas(parent, background=UI['page'], highlightthickness=0, width=px(560), height=px(130))
+        self.beads = [] if out else [self.canvas.create_image(0, px(56), image=self.sizes[0]) for _ in range(self.BEADS)]
+        self.item = self.canvas.create_image(px(442), px(56), anchor='w', image=self.stick)
+        self.canvas.create_image(0, px(3), anchor='nw', image=self.laptop)
+        self.canvas.bind('<Destroy>', lambda event: self.stop())
+        self.run()
+
+    def run(self):
+        gone = time.monotonic() - self.since
+        if self.out:                        # in the laptop for a moment, then out of it, and again
+            at = gone % 3.2
+            part = min(1.0, max(0.0, (at - 0.7) / 0.9))
+            self.canvas.coords(self.item, self.px(148 + 190 * part * part * (3 - 2 * part)), self.px(56))
+        begin, end = self.px(196), self.px(430)
+        for i, bead in enumerate(self.beads):
+            at = (gone / self.ROUND + i / float(self.BEADS)) % 1.0
+            self.canvas.coords(bead, begin + at * (end - begin), self.px(56))
+            size = min(1.0, 4 * at, 4 * (1 - at))           # small at both ends, so that nothing pops up or vanishes
+            self.canvas.itemconfigure(bead, image=self.sizes[int(round(size * (len(self.sizes) - 1)))])
+        self.next = self.canvas.after(16, self.run)
+
+    def stop(self):
+        if self.next is not None:
+            self.canvas.after_cancel(self.next)
+            self.next = None
+
+
 class UsbStick:
-    """Installing without the cable: choose what, write the stick, read what to do in the car."""
-    CIC = ('- Start the car and wait until iDrive is fully up. Only then plug the stick in, at the glovebox USB port.\n')
-    CIC_NEEDS = ('- Only the CIC with the wide screen (8.8" or 10.2").\n'
-                 '- REMOTE_HMI has to be on in the coding, or nothing shows up.\n')
-    RISK = '- New, and not tried in a car by us. If the screen does not start any more after it, we know of no sure repair.'
-    # key, in the list, what to know before, in the car
-    WHAT = [
-        ('nbt', 'NBT: install CarPlay and Android Auto',
-         '- Only for the NBT: the version line on the iDrive screen starts with NBT_.\n'
-         '- REMOTE_HMI and TERMINAL_UI have to be on in the coding, or nothing shows up.\n' + RISK,
-         '- Ignition on, engine running or battery well charged. Stick in.\n'
-         '- iDrive: Settings > Software update > Update software. Do not switch anything off.\n'
-         '- iDrive shows an error at the end. That is normal, the files are in the car by then.\n'
-         '- Take the stick OUT. Hold the volume knob for 30 to 60 seconds, until iDrive restarts. It does not? If CarPlay was in '
-         'the car before: hold BACK, press OPTION and choose Reboot, under Settings or Advanced.\n'
-         '- Leave the ignition on for 3 minutes. A box at the bottom counts down and turns green.\n'
-         '- Plug in the phone. If CarPlay does not open: hold BACK, press OPTION, then Settings > Connections > Wired, and '
-         'tick your phone. Once is enough.'),
-        ('nbt-off', 'NBT: remove it again',
-         '- Takes CarPlay / Android Auto off, with its settings.\n'
-         '- Only want a newer version? Then you do not need this: install over the old one.\n'
-         '- It works only when 2026.12.24 or newer is in the car. With an older one it does nothing: use "Uninstall" with the '
-         'cable.\n'
-         '- SSH unlocked with a HU Tool file? This stick deletes that file from the car too, and port 31 can stay closed '
-         'after it. "Uninstall" with the cable leaves it alone.',
-         '- Ignition on, stick in. iDrive: Settings > Software update > Update software.\n'
-         '- Take the stick OUT. Hold the volume knob for about 30 seconds, until iDrive restarts.\n'
-         '- An error at the end is normal here too.'),
-        ('cic-carplay', 'CIC: check it, install or remove CarPlay',
-         CIC_NEEDS + '- A menu opens in the car and says if your CIC is supported. Nothing is installed before you choose it.\n'
-         '- CarPlay needs two Apple identity files that the project does not include, and this app has none either. Without '
-         'them CarPlay will not run.\n' + RISK,
-         CIC + '- A menu opens. Read the top line: "CIC Supported" or "CIC Unsupported".\n'
-         '- "Unsupported"? Often only REMOTE_HMI is off in the coding. Turn it on with a coding tool, restart iDrive and look '
-         'again.\n'
-         '- Only looking? Choose Close and take the stick out.\n'
-         '- Else choose Install. Leave the stick in until the CIC has restarted by itself.\n'
-         '- Then: Multimedia > Apple CarPlay. The same menu also has Uninstall.'),
-        ('cic-android', 'CIC: install Android Auto',
-         CIC_NEEDS + '- It installs AT ONCE when you plug the stick in, without asking. Check the CIC with the CarPlay stick '
-         'first.\n' + RISK,
-         CIC + '- It starts by itself and shows its progress. Do not switch anything off.\n'
-         '- Leave the stick in until the CIC has restarted by itself. Then take it out.\n'
-         '- Plug in the phone: Multimedia > Android Auto.\n'
-         '- An error? The file AAINSTALL.TXT on the stick says why.'),
-        ('cic-android-off', 'CIC: remove Android Auto', '- Use another stick than for the install, an empty one.',
-         CIC + '- Leave the stick in until the CIC has restarted by itself. Then take it out.'),
+    """What people see first: which screen, make the stick, what to do in the car. It fills the main window; the steps for the
+    cable are behind the small button at the bottom."""
+    IN_CAR = [
+        ('Start the engine', 'Park outside. Wait until iDrive is fully on.'),
+        ('Plug the stick into the car', 'The USB port you use for your phone.'),
+        ('Settings > Software update', 'Click "Update software". An error comes up. That is normal.'),
+        ('Wait 60 seconds', 'Then take the stick out and close the message.'),
     ]
-    SCREENS = [('nbt', 'NBT', 'iDrive 4, about 2012-2016', 'The version line starts with NBT_'),
-               ('cic', 'CIC', 'iDrive 3, about 2009-2013', 'PREMIUM in the map name, wide screen')]
-    CREDIT = {'nbt': 'valinet', 'cic-carplay': 'wdijahah', 'cic-android': 'josemalm32'}
+    # iDrive has to start anew: the first time only sleep does that, later there is a button for it
+    RESTART = {True: ('Lock the car and leave it', 'Engine off, key away, 10 to 30 minutes, until the Start/Stop light is off.'),
+               False: ('Hold BACK, then press OPTION', 'Settings, then Reboot. It is under System or Advanced.')}
+    # what is made: (what to know before, what to do in the car after the restart). Each one a few words, and a line about it
+    WHAT = {
+        'nbt': ([
+            ('Is your car coded for it?', 'REMOTE_HMI has to be on, or nothing shows up. Many cars have it on already. A coding '
+                                          'tool such as E-Sys can turn it on. Leave TERMINAL_UI as it is.'),
+            ('Old CarPlay in the car?', 'Hold BACK, press OPTION, then Settings > About shows its version. Is it from before '
+                                        '2026.12.24? This stick may do nothing. Click "Get help" first.'),
+            ('At your own risk', 'This is a beta. No stick made by this app has been in a car yet. If the screen does not start '
+                                 'after it, we know of no sure repair.'),
+        ], [
+            ('Ignition on, wait 3 minutes', 'A red box counts down, then it turns green. Do not switch off before that. No box after '
+                                            '3 minutes? Go on.'),
+            ('Plug in your phone. Done!', 'Nothing opens? Hold BACK, press OPTION, Settings > Connections > Wired, tick your phone.'),
+        ]),
+        'nbt-off': ([
+            ('Only want a newer version?', 'Then you do not need this. Install it over the old one.'),
+            ('Which version is in the car?', 'This works from 2026.12.24 on. With an older one it does nothing.'),
+            ('SSH unlocked with a HU Tool file?', 'This stick deletes that file from the car too. Port 31 can stay closed after '
+                                                  'it.'),
+        ], [('Done!', 'CarPlay and Android Auto are gone, with their settings.')]),
+    }
+    WORDS = {'nbt': ('Make your USB stick', 'Make the stick', 'Making your stick', 'Your stick is ready'),
+             'nbt-off': ('Make a stick that removes CarPlay', 'Make the removal stick', 'Making the removal stick',
+                         'Your removal stick is ready')}
+    # key, name, which cars, works or not. The second one is shown, but nobody can choose it yet
+    SCREENS = [('nbt', 'NBT', 'About 2012 to 2016'), ('cic', 'CIC', 'About 2009 to 2013')]
+    # own link or not: name, line, and the button to the other one. The newest is what nearly everybody wants
+    VERSIONS = {False: ('Newest version', 'Recommended', 'Use my own link'),
+                True: ('My own link', 'Paste the GitHub page of the version you want.', 'Use the newest')}
+    WIDE = 880
 
     def __init__(self, app):
-        self.app, self.busy = app, False
-        tk, ttk, px, fonts = app.tk, app.ttk, app.px, app.fonts
-        self.window = app.popup('Install with a USB stick')
-        page = tk.Frame(self.window, background=UI['page'], padx=px(28), pady=px(20))
-        page.pack()
-        self.title = tk.Label(page, font=fonts['title'], background=UI['page'], anchor='w', padx=0)
-        self.title.pack(fill='x')
-        tk.Frame(page, background=UI['page'], width=px(570), height=0).pack()       # how wide the texts below are
-        self.choice = tk.StringVar(self.window, value='')
-        self.kind = None
-        self.list = tk.Frame(page, background=UI['page'], height=px(172))
-        self.list.pack(fill='x', pady=(px(10), px(8)))
-        self.list.pack_propagate(False)
-        row = tk.Frame(self.list, background=UI['page'])
-        row.pack(fill='x')
-        self.cards, self.radios = {}, {}
-        for column, (kind, name, years, look) in enumerate(self.SCREENS):
+        self.app, self.busy, self.at = app, False, None
+        tk, ttk, px = app.tk, app.ttk, app.px
+        self.kind, self.own, self.link = 'nbt', False, tk.StringVar(app.root)
+        self.found, self.drive, self.by_hand, self.look, self.asked_app = [], None, None, None, False
+        self.wrong = None                   # the stick that has to be formatted first
+        self.frame = tk.Frame(app.root, background=UI['page'], padx=px(40), pady=px(18))
+        self.frame.columnconfigure((0, 2), weight=1)
+        self.frame.columnconfigure(1, minsize=px(self.WIDE))
+        self.frame.rowconfigure(0, weight=1)
+        self.body, dark, line = None, UI['glass'], UI['muted']
+        draw = lambda w, h, back, boxes: picture(app.root, px(w), px(h), back, [
+            tuple(px(v) for v in box[:5]) + (box[5], box[6], max(1, px(2))) for box in boxes])
+        tiles = lambda on: [(20 + 40 * (i % 4), 19 + 35 * (i // 4), 26, 26, 6, TILES[i] if on else UI['unlit'], None)
+                            for i in range(8)]
+        self.images = {on: draw(186, 98, UI['side'], [(0, 1, 186, 96, 10, dark, line if on else UI['line'], None)] + tiles(on))
+                       for on in (True, False)}
+        self.images['stick'] = draw(46, 24, UI['side'], [(30, 5, 15, 14, 2, UI['side'], line), (0, 0, 34, 24, 5, UI['raised'], line)])
+        self.images['number'] = draw(30, 30, UI['page'], [(0, 0, 30, 30, 15, UI['raised'], None)])
+        foot = tk.Frame(self.frame, background=UI['page'])
+        foot.grid(row=1, column=1, sticky='ew')
+        self.foot = [ttk.Button(foot, text=text, style='Foot.TButton', command=command) for text, command in (
+            ('Use an ENET cable instead', app.show_cable), ('Remove CarPlay from a car', lambda: self.make('nbt-off')),
+            ('License and credits', app.show_license), ('Get help', app.get_help))]
+        self.cable = self.foot[0]
+        for i, part in enumerate(self.foot):
+            part.pack(side='left' if i < 2 else 'right', padx=(0, px(10)) if i < 2 else (px(10), 0))
+        self.frame.bind('<Destroy>', lambda event: self.halt())
+        self.home()
+
+    # --- the parts of a page
+    def halt(self):
+        """No looking for sticks any more."""
+        if self.look:
+            self.app.root.after_cancel(self.look)
+            self.look = None
+
+    def words(self, parent, text, font='lead', colour='soft', back='page', wide=None, gap=0, **more):
+        label = self.app.tk.Label(parent, text=text, font=self.app.fonts[font], background=UI[back], foreground=UI[colour],
+                                  anchor='w', justify='left', padx=0, pady=0, **more)
+        if wide:
+            label.configure(wraplength=self.app.px(wide))
+        label.pack(fill='x', pady=(self.app.px(gap), 0))
+        return label
+
+    def page(self, at, title, line='', colour='text'):
+        """An empty page with its large line, and one under it."""
+        self.halt()
+        if self.body:
+            self.body.destroy()
+        self.at = at
+        self.body = self.app.tk.Frame(self.frame, background=UI['page'])
+        self.body.grid(row=0, column=1, sticky='nsew')
+        self.title = self.words(self.body, title, 'state', colour)
+        self.line = self.words(self.body, line, wide=self.WIDE, gap=2) if line else None
+        return self.body
+
+    def pickable(self, card, choose):
+        """The whole panel is a button, for the mouse and for the keyboard."""
+        parts, i = [card], 0
+        while i < len(parts):
+            parts += [p for p in parts[i].winfo_children()]
+            i += 1
+        for part in parts:
+            if part.winfo_class() != 'TButton':
+                part.configure(cursor='hand2')
+                part.bind('<Button-1>', lambda event: choose())
+        card.configure(takefocus=1)
+        card.bind('<Enter>', lambda event: card.state(['active']))
+        card.bind('<Leave>', lambda event: card.state(['!active']))
+        card.bind('<FocusIn>', lambda event: card.state(['focus']))
+        card.bind('<FocusOut>', lambda event: card.state(['!focus']))
+        for key in ('<Return>', '<space>'):
+            card.bind(key, lambda event: choose())
+
+    # --- 1: which screen
+    def home(self):
+        app = self.app
+        tk, ttk, px = app.tk, app.ttk, app.px
+        body = self.page('home', 'CarPlay and Android Auto in your BMW')
+        self.words(body, 'Which screen is in your car?', 'title', 'text', gap=24)
+        self.words(body, 'It is free. You need a USB stick. No special cable.', gap=2)
+        row = tk.Frame(body, background=UI['page'])
+        row.pack(fill='x', pady=(px(22), 0))
+        self.cards = {}
+        for column, (kind, name, years) in enumerate(self.SCREENS):
+            works = kind == 'nbt'
             row.columnconfigure(column, weight=1, uniform='cards')
-            card = tk.Frame(row, background=UI['side'], highlightthickness=max(1, px(2)), highlightbackground=UI['line'],
-                            padx=px(14), pady=px(9), cursor='hand2')
-            card.grid(row=0, column=column, sticky='nsew', padx=(0 if not column else px(5), px(5) if not column else 0))
-            for line, font, colour in ((name, 'title', 'text'), (years, 'base', 'soft'), (look, 'small', 'muted')):
-                tk.Label(card, text=line, font=fonts[font], background=UI['side'], foreground=UI[colour], anchor='w',
-                         padx=0).pack(fill='x')
-            for part in [card] + card.winfo_children():
-                part.bind('<Button-1>', lambda event, kind=kind: self.pick(kind))
-            for key in ('<Return>', '<space>'):
-                card.bind(key, lambda event, kind=kind: self.pick(kind))
-            card.configure(takefocus=1)
-            self.cards[kind] = card
-        self.under = tk.Frame(self.list, background=UI['page'])
-        self.under.pack(fill='x', pady=(px(8), 0))
-        for key, name, _, _ in self.WHAT:
-            self.radios[key] = tk.Radiobutton(
-                self.under, text=name.split(': ')[1].capitalize().replace('carplay', 'CarPlay').replace('android auto', 'Android Auto'),
-                value=key, variable=self.choice, command=self.show, font=fonts['base'], background=UI['page'],
-                foreground=UI['text'], activebackground=UI['page'], activeforeground=UI['text'], selectcolor=UI['side'],
-                highlightthickness=0, borderwidth=0, anchor='w', padx=0, pady=px(2))
-        self.text = tk.Label(page, font=fonts['base'], background=UI['page'], foreground=UI['soft'], anchor='nw',
-                             justify='left', padx=0, wraplength=px(560), width=1, height=11)
-        self.text.pack(fill='x')
-        gap = tk.Frame(page, background=UI['page'], height=px(24))
-        gap.pack(fill='x')
-        gap.pack_propagate(False)
-        self.bar = ttk.Progressbar(gap, mode='indeterminate')
-        low = tk.Frame(page, background=UI['page'], width=px(560))
-        low.pack(fill='x')
-        self.main = ttk.Button(low, style='Page.Accent.TButton', command=self.write)
-        self.main.pack(side='right')
-        ttk.Button(low, text='Close', style='Page.TButton', command=self.window.destroy).pack(side='left')
-        self.show()
-        app.place(self.window)
+            card = self.cards[kind] = ttk.Frame(row, style='Pick.TFrame' if works else 'Card.TFrame', padding=px(28))
+            card.grid(row=0, column=column, sticky='nsew', padx=(px(8) if column else 0, 0 if column else px(8)))
+            tk.Label(card, image=self.images[works], background=UI['side'], borderwidth=0).pack(side='left', anchor='n')
+            text = tk.Frame(card, background=UI['side'])
+            text.pack(side='left', fill='both', expand=True, padx=(px(22), 0))
+            self.words(text, name, 'state', 'text' if works else 'off', 'side')
+            self.words(text, years, 'lead', 'soft' if works else 'off', 'side')
+            if works:
+                self.start = ttk.Button(text, text='Start', style='Card.Big.Accent.TButton', command=self.make)
+                self.start.pack(anchor='w', pady=(px(16), 0))
+                self.pickable(card, self.make)
+                card.configure(takefocus=0)             # its button is there for the keyboard
+            else:
+                self.words(text, 'Coming soon', 'step', 'off', 'side', gap=24)
+        low = ttk.Frame(body, style='Card.TFrame', padding=(px(28), px(20)))
+        low.pack(fill='x', pady=(px(16), 0))
+        self.check = ttk.Button(low, text='Check your car', style='Card.Big.TButton', command=app.show_check)
+        self.check.pack(side='right', padx=(px(20), 0))
+        self.words(low, 'Not sure which one you have?', 'step', 'text', 'side')
+        self.words(low, 'Look in the car: %s. An NBT shows a line that starts with NBT_. NBTevo_ is another screen: this app does not work with it.' % cars.WHERE, 'base', 'soft', 'side',
+                   wide=600, gap=3)
 
-    def alive(self):
-        return bool(self.window.winfo_exists())
+    # --- 2: the stick
+    def make(self, kind='nbt'):
+        """Which version, which stick, and what to know before."""
+        app = self.app
+        tk, ttk, px = app.tk, app.ttk, app.px
+        self.kind, self.by_hand = kind, None
+        body = self.page('make', self.WORDS[kind][0])
+        columns = tk.Frame(body, background=UI['page'])
+        columns.pack(fill='both', expand=True, pady=(px(16), 0))
+        left, right = (tk.Frame(columns, background=UI['page'], width=px(w)) for w in (540, 290))
+        right.pack(side='right', fill='y')
+        left.pack(side='left', fill='both', expand=True, padx=(0, px(50)))
+        self.field = None
+        if kind == 'nbt':
+            self.words(left, 'Version', 'step', 'text')
+            card = ttk.Frame(left, style='Card.TFrame', padding=(px(18), px(14)))
+            card.pack(fill='x', pady=(px(8), 0))
+            row = tk.Frame(card, background=UI['side'])
+            row.pack(fill='x')
+            self.other = ttk.Button(row, style='Card.Foot.TButton', command=lambda: self.pick(not self.own))
+            self.other.pack(side='right', padx=(px(12), 0))
+            words = tk.Frame(row, background=UI['side'])
+            words.pack(side='left', fill='x', expand=True)
+            self.version = [self.words(words, ' ', 'title', 'text', 'side'), self.words(words, ' ', 'base', 'soft', 'side', wide=330, gap=2)]
+            self.under = tk.Frame(card, background=UI['side'])
+            self.under.pack(fill='x')
+        self.words(left, 'USB stick', 'step', 'text', gap=20 if kind == 'nbt' else 0)
+        self.stick = ttk.Frame(left, style='Card.TFrame', padding=(px(18), px(14)))
+        self.stick.pack(fill='x', pady=(px(8), 0))
+        tk.Label(self.stick, image=self.images['stick'], background=UI['side'], borderwidth=0).pack(side='left', padx=(0, px(16)))
+        self.choose = ttk.Button(self.stick, text='Change', style='Card.TButton', command=self.browse)
+        self.choose.pack(side='right', padx=(px(12), 0))
+        words = tk.Frame(self.stick, background=UI['side'])
+        words.pack(side='left', fill='x', expand=True)
+        self.name = self.words(words, ' ', 'step', 'text', 'side')
+        self.state = self.words(words, ' ', 'base', 'soft', 'side', wide=310, gap=2)
+        row = tk.Frame(left, background=UI['page'])
+        row.pack(fill='x', pady=(px(22), 0))
+        self.main = ttk.Button(row, text=self.WORDS[kind][1], style='Big.Accent.TButton', command=self.write)
+        self.main.pack(side='left')
+        self.back = ttk.Button(row, text='Back', style='Big.TButton', command=self.home)
+        self.back.pack(side='left', padx=(px(12), 0))
+        self.words(right, 'Before you start', 'step', 'text')
+        for i, (name, line) in enumerate(self.WHAT[kind][0]):
+            self.words(right, name, 'base', 'text', gap=10 if not i else 14)
+            self.words(right, line, 'base', 'muted', wide=290, gap=2)
+        if kind == 'nbt':
+            self.pick(self.own)
+        self.newer = self.words(right, '', 'base', 'ok', wide=290, gap=14)
+        self.newer.bind('<Button-1>', lambda event: app.app_out and app.browse(HOME + '/releases'))
+        self.tell_app()
+        self.watch()
 
-    def pick(self, kind):
-        """One of the two cards: its first line is chosen, the others can be."""
-        if not self.busy:
-            self.choice.set({'nbt': 'nbt', 'cic': 'cic-carplay'}[kind])
-            self.show()
+    def tell_app(self):
+        """A newer release of this app: asked for once, in the background, and shown when it is there."""
+        app = self.app
+        if app.app_out and self.at == 'make':
+            self.newer.configure(text='There is a newer Easy AACP: %s. Click here to get it.' % app.app_out, cursor='hand2')
+        if not self.asked_app:
+            self.asked_app = True
 
-    def what(self):
-        return next((w for w in self.WHAT if w[0] == self.choice.get()), None)
+            def ask():
+                version = newer_app()
 
-    def show(self):
-        if self.busy:
+                def show():
+                    app.app_out = version or app.app_out
+                    self.tell_app()
+                app.events.put(show)
+            threading.Thread(target=ask, daemon=True).start()
+
+    def pick(self, own):
+        """The newest version, or a link: then there is a field for it."""
+        app = self.app
+        self.own = own
+        for part, text in zip(self.version + [self.other], self.VERSIONS[own]):
+            part.configure(text=text)
+        self.version[1].configure(foreground=UI['soft' if own else 'ok'])
+        for part in self.under.winfo_children():
+            part.destroy()
+        self.field = None
+        if not own:
+            app.tk.Frame(self.under, background=UI['side'], height=1).pack()       # else it keeps the height it had
             return
-        what = self.what()
-        by = self.CREDIT.get(what[0].replace('-off', '')) if what else None
-        self.kind = what[0][:3] if what else None
-        for kind, card in self.cards.items():
-            card.configure(highlightbackground=UI['accent' if kind == self.kind else 'line'],
-                           highlightcolor=UI['accent' if kind == self.kind else 'soft'])
-        for key, radio in self.radios.items():
-            radio.pack_forget()
-            if key[:3] == self.kind:
-                radio.pack(fill='x')
-        self.title.configure(text='Which screen is in your car?' if not what else 'Make the stick', foreground=UI['text'])
-        self.text.configure(text='You make the stick here, the car does the rest. No cable needed.\n\nNot sure which '
-                            'screen you have? Close this and click "Does it work in my car?".\n\nUse an EMPTY stick, '
-                            'formatted as FAT32, 32 GB or less.' if not what else
-                            '%s\n- Software by %s, downloaded from their page.' % (what[2], by))
-        self.main.configure(text='Choose the stick...', state='normal' if what else 'disabled')
+        row = app.tk.Frame(self.under, background=UI['side'])
+        row.pack(fill='x', pady=(app.px(12), 0))
+        app.ttk.Button(row, text='Paste', style='Card.TButton', command=self.paste).pack(side='right', padx=(app.px(12), 0))
+        self.field = app.ttk.Entry(row, textvariable=self.link, font=app.fonts['base'])
+        self.field.pack(side='left', fill='x', expand=True)
+        self.field.focus_set()
+        self.field.icursor('end')
 
-    def write(self):
-        app, what = self.app, self.what()
-        if app.busy:
-            self.text.configure(text='The other window is still working. Wait until it is done, then try again.')
-            return
-        path = app.files.askdirectory(parent=self.window, title='The USB stick (its drive)')
-        if not path or not self.alive():
+    def paste(self):
+        try:
+            self.link.set(self.app.root.clipboard_get().strip()[:500])
+        except self.app.tk.TclError:            # nothing copied, or a picture
+            pass
+        self.field.icursor('end')
+        self.field.xview('end')
+
+    def watch(self):
+        """Looks which sticks are plugged in, again and again while the page is open. Not in the window's own thread: a slow
+        card reader would stop it."""
+        here = self.body
+
+        def ask():
+            try:
+                found = sticks()
+            except OSError:
+                found = []
+
+            def show():
+                if self.body is here and self.at in ('make', 'out'):
+                    self.look = self.app.root.after(1000, self.watch)
+                    (self.show_sticks if self.at == 'make' else self.pulled)(found)
+            self.app.events.put(show)
+        threading.Thread(target=ask, daemon=True).start()
+
+    def show_sticks(self, found):
+        """The stick that will be used, and what is wrong with it."""
+        if self.by_hand in [s[0] for s in self.found] and self.by_hand not in [s[0] for s in found]:
+            self.by_hand = None                     # it was pulled out
+        self.found, self.wrong = found, None
+        good = [s for s in found if s[2] in ('FAT32', 'FAT')]
+        one = next((s for s in found if s[0] == self.by_hand), None)
+        if not one and len(found) == 1:
+            one = found[0]
+        elif not one and len(good) == 1:
+            one = good[0]
+        if one:
+            root, name, kind, free, size = one[:5]
+            ready = kind in ('FAT32', 'FAT')
+            fits = 0 < size <= FORMAT_LIMIT
+            self.name.configure(text='%s (%s)' % (name or 'USB stick', root[:2]))
+            self.state.configure(foreground=UI['ok' if ready else 'bad'], text=(
+                'Ready to use, %s free' % amount(free) if ready else
+                'It has to be formatted first.' if fits else 'Too large. Take a stick of 32 GB or less.'))
+            self.wrong = None if ready or not fits else one
+        elif found:
+            ready = False
+            self.name.configure(text='%d USB sticks are plugged in' % len(found))
+            self.state.configure(text='Choose the one you want to use.', foreground=UI['bad'])
+        elif self.by_hand:
+            ready = True                    # not one Windows lists: check_stick() says what is wrong with it
+            self.name.configure(text=self.by_hand)
+            self.state.configure(text='Chosen by hand', foreground=UI['soft'])
+        else:
+            ready = False
+            self.name.configure(text='Plug in a USB stick')
+            self.state.configure(text='An empty one, 32 GB or less.', foreground=UI['soft'])
+        self.choose.configure(text='Format' if self.wrong else 'Change' if one else 'Choose', command=self.ask_format if self.wrong else self.browse,
+                              style='Card.Accent.TButton' if self.wrong else 'Card.TButton')
+        self.drive = (one[0] if one else self.by_hand) if ready else None
+        self.main.state(['!disabled' if self.drive else 'disabled'])
+
+    def ask_format(self):
+        """Format the stick, after a clear yes."""
+        app, one = self.app, self.wrong
+        if app.busy or not one or not app.ask(
+                'Format this USB stick?', 'Everything on %s (%s) will be deleted: %s. You cannot get it back.\n\nThe car can only read a stick in the '
+                'FAT32 format, and this one has another.' % (one[1] or 'the USB stick', one[0][:2], amount(one[4])), 'Delete and format', careful=True):
             return
         self.busy = True
-        for button in [*self.radios.values(), self.main]:
-            button.configure(state='disabled')
-        self.title.configure(text='Making the stick', foreground=UI['text'])
-        self.text.configure(text='Downloading the software if it is not here yet, then writing and checking the stick. '
-                            'Leave it in.')
-        self.bar.pack(fill='x', pady=self.app.px(6))
-        self.bar.start(15)
+        self.page('work', 'Formatting the stick', 'Leave it plugged in.')
+        self.bar = Bar(self.body, app.tk, app.px)
+        self.bar.canvas.pack(fill='x', pady=(app.px(56), app.px(12)))
+        self.bar.start()
+        self.lock(True)
 
-        def end(title, colour, text):
+        def end(error=None):
             self.busy = False
-            if self.alive():
-                self.bar.stop()
-                self.bar.pack_forget()
-                for button in [*self.radios.values(), self.main]:
-                    button.configure(state='normal')
-                self.main.configure(text='Make another one...')
-                self.title.configure(text=title, foreground=UI[colour])
-                self.text.configure(text=text)
-        app.background(lambda: make_stick(what[0], path, app.log),
-                       lambda _: end('The stick is ready', 'ok', '- Eject it in Windows before you pull it out.\n' + what[3]),
-                       lambda error: end('Stick not ready', 'bad', error))
+            self.bar.stop()
+            self.lock(False)
+            if error:
+                self.stop('The stick is not formatted', error)
+            else:
+                self.make(self.kind)
+        app.background(lambda: format_stick(one, app.log), end, end)
+
+    def lock(self, on):
+        """The ways out of this page, while something runs."""
+        for part in self.foot[:2]:
+            part.state(['disabled' if on else '!disabled'])
+
+    def browse(self):
+        path = self.app.files.askdirectory(parent=self.app.root, title='The USB stick (its drive)', initialdir=stick_here())
+        if path and self.at == 'make':
+            self.by_hand = os.path.splitdrive(path)[0] + '\\' if os.path.splitdrive(path)[0] else path      # the whole stick, not a folder on it
+            self.show_sticks(self.found)
+
+    def stop(self, title, text, again=None, name='Try again'):
+        """It did not work: what it means, and back to where it can be changed."""
+        self.page('stop', title, colour='bad')
+        self.text = self.words(self.body, text, wide=720, gap=12)
+        self.main = self.app.ttk.Button(self.body, text=name, style='Big.Accent.TButton', command=again or (lambda: self.make(self.kind)))
+        self.main.pack(anchor='w', pady=(self.app.px(24), 0))
+
+    def write(self):
+        app, kind, path = self.app, self.kind, self.drive
+        if app.busy or not path:
+            return
+        link = self.link.get().strip() if kind == 'nbt' and self.own else None
+        if link is not None:
+            try:
+                where = read_link(link)[0]
+            except InstallError as exc:
+                return self.stop('This link does not work', str(exc))
+            if where.lower() != OFFICIAL and not app.ask(
+                    'Not the official version', 'This link is from %s, not from valinet, who makes the official one. It can be a test '
+                    'build that nobody has tried in a car like yours.\n\nThis app checks that the download is complete, not what it '
+                    'does. Use it only if you trust who made it.' % where, 'Use it', careful=True):
+                return
+        self.busy = True
+        body = self.page('work', self.WORDS[kind][2], 'Leave it plugged in.')
+        self.copying = Copying(body, app.tk, app.px)
+        self.copying.canvas.pack(pady=(app.px(56), 0))
+        self.bar = Bar(body, app.tk, app.px)
+        self.bar.canvas.pack(fill='x', pady=(app.px(56), app.px(12)))
+        self.bar.start()
+        self.text = self.words(body, 'Writing and checking' if kind == 'nbt-off' else 'Looking for the version')
+        self.lock(True)
+
+        def far(done, total):
+            """From the thread: how much of the download is here. All of it: then comes the stick."""
+            def show():
+                if self.busy and total:
+                    ready = done >= total
+                    self.text.configure(text='Writing and checking' if ready else
+                                        'Downloading: %.1f of %.1f MB' % (done / 1e6, total / 1e6))
+                    if not ready:
+                        self.bar.set(done / total)
+                    elif self.bar.part is not None:
+                        self.bar.start()
+            app.events.put(show)
+
+        def end():
+            self.busy = False
+            self.bar.stop()
+            self.lock(False)
+
+        def job():
+            version = make_stick(kind, path, app.log, progress=far, link=link)
+            out = eject(path)
+            app.log('The stick is ejected' if out else 'Windows did not let the stick go: it has to be ejected by hand')
+            return version, out
+
+        def done(result):
+            end()
+            self.ready(*result)
+
+        def failed(error):
+            end()
+            self.stop('The stick is not ready', error)
+        app.background(job, done, failed)
+
+    # --- 3: out of the laptop, and into the car
+    def ready(self, version, ejected=False):
+        """The stick is made. Pulled out: then come the steps for the car, by themselves."""
+        app, px = self.app, self.app.px
+        body = self.page('out', self.WORDS[self.kind][3], 'Version %s is on it.' % version if version else '', 'ok')
+        self.copying = Copying(body, app.tk, px, out=True)
+        self.copying.canvas.pack(pady=(px(44), 0))
+        self.words(body, 'Now pull it out of the computer', 'title', 'text', gap=40)
+        self.words(body, 'It is ejected already. You can take it out.' if ejected else 'Eject it in Windows first: another program is using it.', gap=4)
+        self.main = app.ttk.Button(body, text='Next', style='Big.Accent.TButton', command=self.in_car)
+        self.main.pack(anchor='w', pady=(px(22), 0))
+        self.was_in = False
+        self.watch()
+
+    def pulled(self, found):
+        if plugged(self.drive) if self.drive else False:
+            self.was_in = True
+        elif self.was_in:                   # not when it was never seen: then there is the button
+            self.in_car()
+
+    def in_car(self, first=True):
+        """What to do in the car, for a first install or when CarPlay is in there already."""
+        app = self.app
+        tk, ttk, px = app.tk, app.ttk, app.px
+        removes = self.kind == 'nbt-off'
+        first = first and not removes
+        body = self.page('done', 'Now go to your car')
+        self.first = first
+        self.switch = None
+        if not removes:
+            row = tk.Frame(body, background=UI['page'])
+            row.pack(fill='x', pady=(px(4), 0))
+            tk.Label(row, text='Your first install.' if first else 'An update of the CarPlay that is in the car.', font=app.fonts['lead'],
+                     background=UI['page'], foreground=UI['soft'], padx=0).pack(side='left')
+            self.switch = ttk.Button(row, text='CarPlay is already in the car?' if first else 'Back to the first install',
+                                     style='Foot.TButton', command=lambda: self.in_car(not first))
+            self.switch.pack(side='right')
+        table = tk.Frame(body, background=UI['page'])
+        table.pack(fill='x', pady=(px(8), 0))
+        table.columnconfigure(2, weight=1)
+        self.steps = self.IN_CAR + [self.RESTART[first]] + self.WHAT[self.kind][1]
+        for i, (name, line) in enumerate(self.steps):
+            gap = (px(11), 0)
+            tk.Label(table, image=self.images['number'], text=str(i + 1), compound='center', borderwidth=0, padx=0, pady=0,
+                     font=app.fonts['step'], background=UI['page'], foreground=UI['text']).grid(row=i, column=0, sticky='n', pady=gap)
+            for column, words, font, colour, wide in ((1, name, 'step', 'text', 270), (2, line, 'lead', 'soft', 520)):
+                tk.Label(table, text=words, font=app.fonts[font], background=UI['page'], foreground=UI[colour], anchor='w', justify='left',
+                         padx=0, pady=0, wraplength=px(wide)).grid(row=i, column=column, sticky='nw', padx=(px(14 if column == 1 else 24), 0),
+                                                                  pady=(px(15), 0))
+        low = ttk.Frame(body, style='Card.TFrame', padding=(px(24), px(12)))
+        low.pack(side='bottom', fill='x', pady=(px(12), px(10)))
+        self.main = ttk.Button(low, text='Make another stick', style='Card.Big.TButton', command=self.home)
+        self.main.pack(side='right', padx=(px(20), 0))
+        self.words(low, 'Take a photo of this page with your phone', 'step', 'text', 'side', gap=3)
+        self.words(low, 'You need these steps in the car.', 'base', 'soft', 'side', gap=2)
 
 
-def make_stick(kind, path, log, fetch=fetch, cache=None):
-    """Write the stick for one of UsbStick.WHAT."""
+def make_stick(kind, path, log, fetch=fetch, cache=None, progress=None, link=None):
+    """Write the stick for one of UsbStick.WHAT. link: that version instead of the newest one. Returns the version on an NBT
+    stick, else ''."""
     drive, names = check_stick(path)
-    if STICK_FILE in [name.lower() for name in names]:
-        raise InstallError('This is the emergency stick: it switches everything off. Use another one.')
+    if STOP_FILE in [name.lower() for name in names]:
+        raise InstallError('There is a file %s on this stick. It is there to switch CarPlay off. Use an empty stick.' % STOP_FILE)
     cache = Path(cache or cache_dir())
     try:
         if kind == 'nbt-off':
-            return usb_stick.nbt_stick(drive, None, log)
+            usb_stick.nbt_stick(drive, None, log)
+            return ''
         if kind == 'nbt':
-            folder, before = cache / usb_stick.NBT_TAG, engine.payload_dir
-            if not (folder / 'payload' / 'manifest.json').is_file():
-                try:
-                    get_tagged(usb_stick.NBT_TAG, log, cache=cache, fetch=fetch)
-                finally:
-                    engine.payload_dir = before         # the steps with the cable go on with the release chosen there
+            folder = get_linked(link, log, progress, cache, fetch) if link else get_stick_release(log, fetch, cache, progress)
+            if progress:
+                progress(1, 1)          # it was here already: now the stick
+            log('Version for the stick: %s' % folder.name)
             try:
-                return usb_stick.nbt_stick(drive, folder, log)
-            except (InstallError, ValueError, KeyError) as exc:
-                if 'Payload' not in str(exc):
+                usb_stick.nbt_stick(drive, folder, log)
+                return json.loads((folder / 'payload' / 'manifest.json').read_text(encoding='utf-8'))['version'].split('-')[0]
+            except (InstallError, usb_stick.v150.InstallError, ValueError, KeyError, FileNotFoundError) as exc:
+                if whole(folder, log):
                     raise
                 shutil.rmtree(folder, ignore_errors=True)
                 raise InstallError('The download was damaged and is gone now. Try again to get it once more.')
@@ -1638,12 +2417,14 @@ def make_stick(kind, path, log, fetch=fetch, cache=None):
                   'cic-android-off': usb_stick.CIC_ANDROID_OFF}[kind]
         log('Getting %s' % source[0])
         try:
-            data = usb_stick.get_zip(source, fetch, cache)
+            data = usb_stick.get_zip(source, fetch, cache, progress)
+            if progress:
+                progress(1, 1)
         except TROUBLE as exc:
             raise InstallError('The download stopped. %s.' % why(exc))
-        target = usb_stick.cic_stick(drive, data)
+        usb_stick.cic_stick(drive, data)
         log('Written and checked: %s' % drive)
-        return target
+        return ''
     except (InstallError, usb_stick.v150.InstallError) as exc:
         raise InstallError(str(exc))
     except OSError as exc:
@@ -1688,14 +2469,14 @@ class App:
         root.rowconfigure(0, weight=1)
 
         # --- left: the four steps, the other actions below them
-        side = ttk.Frame(root, padding=(px(12), px(14)))
+        self.side = side = ttk.Frame(root, padding=(px(12), px(14)))
         side.grid(row=0, column=0, sticky='ns')
         side.columnconfigure(0, weight=1, minsize=px(386))
         ttk.Label(side, text='CarPlay and Android Auto', style='Head.TLabel').grid(
             row=0, column=0, sticky='w', padx=px(10))
-        self.usb = ttk.Button(side, text='Install with a USB stick', style='Accent.TButton', command=self.do_usb)
+        self.usb = ttk.Button(side, text='Back to the USB stick', style='TButton', command=self.show_home)
         self.usb.grid(row=1, column=0, sticky='ew', padx=px(10), pady=(px(8), px(8)))
-        ttk.Label(side, text='Or with an ENET cable (NBT only)', style='Mute.TLabel').grid(row=2, column=0, sticky='w',
+        ttk.Label(side, text='With an ENET cable: for those who need more than the stick', style='Mute.TLabel').grid(row=2, column=0, sticky='w',
                                                                                     padx=px(10), pady=(0, px(2)))
         self.marks = self.draw_marks()
         self.buttons, self.status, self.rows, self.full = [], [], [], [''] * 4
@@ -1739,7 +2520,6 @@ class App:
         for text, command, row, column in [
                 ('Cluster and HUD...', self.do_options, 0, 1), ('Back to previous version', self.do_back, 1, 0),
                 ('Save logs', self.do_logs, 1, 1), ('Uninstall', self.do_uninstall, 2, 0),
-                ('Emergency stick...', self.do_stick, 2, 1),
                 ('Unlock SSH (first time)...', self.do_unlock, 0, 0)]:
             button = ttk.Button(extra, text=text, command=command, width=0,
                                 style='Danger.TButton' if text == 'Uninstall' else 'Quiet.TButton')
@@ -1747,7 +2527,7 @@ class App:
             self.extras.append(button)
 
         # --- right: the step, its state in large type, one message; below it the picture, or the details instead
-        screen = tk.Frame(root, background=UI['page'], padx=px(32), pady=px(22))
+        self.screen = screen = tk.Frame(root, background=UI['page'], padx=px(32), pady=px(22))
         screen.grid(row=0, column=1, sticky='nsew')
         screen.columnconfigure(0, weight=1)
         screen.rowconfigure(2, minsize=px(92))       # room for the long messages: what is below stays in place
@@ -1769,9 +2549,9 @@ class App:
         self.state.grid(row=1, column=0, columnspan=2, sticky='w', pady=(px(4), px(2)))
         self.message = Message(screen, tk, fonts)
         self.message.box.grid(row=2, column=0, columnspan=2, sticky='new')
-        self.bar = ttk.Progressbar(screen, maximum=1.0)
-        self.bar.grid(row=3, column=0, columnspan=2, sticky='ew')
-        self.bar.grid_remove()
+        self.bar = Bar(screen, tk, px)
+        self.bar.canvas.grid(row=3, column=0, columnspan=2, sticky='ew')
+        self.bar.canvas.grid_remove()
         self.help = ttk.Button(screen, style='Page.TButton')            # offer(): when there is one thing that helps now
         self.help.grid(row=3, column=0, columnspan=2, sticky='w')
         self.help.grid_remove()
@@ -1817,18 +2597,20 @@ class App:
         if damaged:
             self.need_again(have[0], damaged)
         if not damaged:
-            self.show_state('CarPlay in your BMW', message='- Easiest: "Install with a USB stick". No cable, and the only way for a '
-                            'CIC.\n- With an ENET cable (NBT only): the four steps on the left. More to check and to repair.\n'
+            self.show_state('CarPlay in your BMW', message='- The four steps on the left are for the ENET cable. It needs SSH unlocked, and installs only versions up '
+                            'to 2026.12.14.48.\n- For anything newer use the USB stick: "Back to the USB stick".\n'
                             'New here? Start with "Does it work in my car?".')
         # never lower than the left side needs (with two lines at three of the steps): its last buttons would be cut off
         root.update_idletasks()
         lines = sum(line.winfo_reqheight() for line in self.status)
         least_h = side.winfo_reqheight() + 7 * fonts['small'].metrics('linespace') + 4 * px(2) - lines
         least_w = side.winfo_reqwidth() + px(430)
-        root.minsize(least_w, least_h)
+        self.cable_size = least_w, least_h
         root.geometry('%dx%d' % (max(least_w, min(px(1040), root.winfo_screenwidth() - px(80))),
                                  max(least_h, min(px(600), root.winfo_screenheight() - px(80)))))
         root.protocol('WM_DELETE_WINDOW', self.close)
+        self.sticking = UsbStick(self)
+        self.show_home()
         self.pump()
 
     # --- helpers; everything the worker thread says goes through the queue
@@ -1873,8 +2655,7 @@ class App:
                 self.set_status(step, text)
 
     def show_part(self, part):
-        self.bar.stop()
-        self.bar.configure(mode='determinate', value=part)
+        self.bar.set(part)
 
     def draw_marks(self):
         """The round marks of the steps, by (state, on the tinted row)."""
@@ -1924,20 +2705,25 @@ class App:
             return
         self.faults.add(text)
         self.write('Error: a fault in the window of this app, not in your car.\n' + text)
-        self.message.configure(text='Something in the window of this app went wrong. That is not a fault in your car.\n'
-                                    'Next: click "Get help" and paste the details there.')
+        said = 'Something in the window of this app went wrong. That is not a fault in your car.\nNext: click "Get help" and paste the details there.'
+        self.message.configure(text=said)
+        if self.sticking and self.sticking.frame.winfo_ismapped() and not self.sticking.busy:
+            self.sticking.stop('A fault in this app', said, self.sticking.home, 'Back to the start')
 
     def browse(self, address):
         self.write('Opening %s' % address)
         if not webbrowser.open(address):
             self.message.configure(text='No web browser opened. The address is: %s' % address)
+            if self.sticking.frame.winfo_ismapped() and not self.sticking.busy:
+                self.sticking.stop('No web browser opened', 'The address is: %s' % address, self.sticking.home, 'Back to the start')
 
     def get_help(self):
         """The help of this project, with the details ready to be pasted."""
+        self.copy_details()
         if self.ask('Get help', 'Your web browser opens the help of this project on GitHub. Asking there needs a free '
                     'GitHub account.\n\nThe details of this session are copied: paste them into your question. They have no '
-                    'password in them. Look through them first, everybody can read what you post.', 'Copy and open'):
-            self.copy_details()
+                    'password in them. Look through them first, everybody can read what you post.\n\nNo GitHub account? Write '
+                    'to me on TikTok or Instagram: @f10kerm.', 'Open GitHub', more=CONTACT):
             self.browse(HOME + '#help')
 
     def show_details(self, on, by_error=False):
@@ -1980,7 +2766,7 @@ class App:
 
     def refresh(self):
         # nothing is locked for a step not done yet: the action then says what it needs. Only while a job runs.
-        for widget in self.buttons + self.extras:
+        for widget in self.buttons + self.extras + [self.usb]:
             widget.configure(state='disabled' if self.busy else 'normal')
         self.choice.configure(state='disabled' if self.busy else 'readonly')
         self.show_steps()
@@ -2151,7 +2937,6 @@ class App:
             while not self.events.empty():
                 self.events.get()()
             self.show_live()
-            self.link.tick()
         finally:                    # whatever went wrong in one of them: without this the window would hang for good
             self.next_pump = self.root.after(40, self.pump)
 
@@ -2182,8 +2967,9 @@ class App:
         window.lift()
         window.focus_set()
 
-    def ask(self, title, text, yes, careful=False):
-        """True when the button named by yes was clicked. careful: Enter does not do it."""
+    def ask(self, title, text, yes, careful=False, more=()):
+        """True when the button named by yes was clicked. careful: Enter does not do it. more: (name, address) of
+        further buttons, each opens a page."""
         px, answer = self.px, []
         window = self.popup(TITLE)
         page = self.tk.Frame(window, background=UI['page'], padx=px(28), pady=px(22))
@@ -2200,6 +2986,9 @@ class App:
         go.pack(side='right', pady=(px(10), 0))
         no = self.ttk.Button(page, text='Cancel', style='Page.TButton', command=window.destroy)
         no.pack(side='right', padx=(0, px(8)), pady=(px(10), 0))
+        for name, address in more:
+            self.ttk.Button(page, text=name, style='Page.TButton', command=lambda address=address: self.browse(address)).pack(
+                side='left', padx=(0, px(8)), pady=(px(10), 0))
         for button in (go, no):
             button.bind('<Return>', lambda event, button=button: button.invoke())
         self.place(window)
@@ -2223,9 +3012,8 @@ class App:
             return
         self.busy, started = True, time.monotonic()
         self.live, self.waits_for, self.pace = None, None, Pace()
-        self.bar.configure(mode='indeterminate', value=0)
-        self.bar.start(15)
-        self.bar.grid()
+        self.bar.start()
+        self.bar.canvas.grid()
         own = titles is None                    # the step itself, not something under "More" that reports there
         titles, shown = titles or self.TITLES[step], step if own else None
         self.failed = None
@@ -2241,7 +3029,7 @@ class App:
             if time.monotonic() - started > 5:
                 call_back(self.root)
             self.bar.stop()
-            self.bar.grid_remove()
+            self.bar.canvas.grid_remove()
             self.link.show(moving=False)
             if error and error.startswith('Found the head unit'):       # no password typed yet: nothing went wrong
                 self.show_state('Type the password', step=shown)
@@ -2463,32 +3251,27 @@ class App:
         self.place(window)
         entry.focus_set()
 
-    def do_usb(self):
-        if self.sticking and self.sticking.alive():
-            self.sticking.window.lift()
-        else:
-            self.sticking = UsbStick(self)
+    def show_home(self):
+        """The USB stick, what the app starts with."""
+        self.side.grid_remove()
+        self.screen.grid_remove()
+        self.sticking.frame.grid(row=0, column=0, columnspan=2, sticky='nsew')
+        self.least(self.px(self.sticking.WIDE + 80), self.px(600))
 
-    def do_stick(self):
-        """The emergency stick: one empty file, made here, no car needed."""
-        if not self.ask('Make an emergency stick?', 'Plugged in while iDrive restarts, it is meant to keep everything of this '
-                        'project switched off. Without the stick everything is as before.\n\n- Use a USB stick formatted as '
-                        'FAT32. Nothing on it is deleted.\n- No car has confirmed yet that it works. Try it once while all is '
-                        'well: stick in, then step 4 here. It works if this window then says "Emergency stick is in". '
-                        'If it says anything else, do not count on the stick.\n- Take it out after that, and restart '
-                        'iDrive again.', 'Choose the stick'):
-            return
-        drive = self.files.askdirectory(parent=self.root, title='The USB stick (its drive)')
-        if not drive:
-            return
-        try:
-            target = make_stop_stick(drive)
-        except InstallError as exc:
-            self.show_state('Stick not ready', 'bad', '%s' % exc)
-            return
-        self.write('Written: %s' % target)
-        self.show_state('Emergency stick ready', 'ok', '%s is on it. Eject the stick before you pull it out.\nNext: try it '
-                        'once in the car, while all is well.' % STICK_FILE)
+    def show_cable(self):
+        self.sticking.frame.grid_remove()
+        self.side.grid()
+        self.screen.grid()
+        self.least(*self.cable_size)
+
+    def least(self, wide, high):
+        """The smallest size of the window, never more than the screen has."""
+        root = self.root
+        wide, high = min(wide, root.winfo_screenwidth()), min(high, root.winfo_screenheight() - self.px(80))
+        root.minsize(wide, high)
+        root.update_idletasks()
+        if root.winfo_width() < wide or root.winfo_height() < high:
+            root.geometry('%dx%d' % (max(wide, root.winfo_width()), max(high, root.winfo_height())))
 
     def show_license(self):
         window, px = self.popup('License and credits'), self.px
@@ -2587,8 +3370,6 @@ class App:
                         '- You accept that this is experimental and at your own risk.' + (
                             '\n- It replaces %s, which is waiting for a restart.' % waiting
                             if waiting and waiting != version else '') + (
-                            '\n- The emergency stick is in the car. Take it out before you restart iDrive.'
-                            if car['off'] == 'stick' else '') + (
                             '\n\nThis version is newer than this app, which may not install it right. Safer: cancel and '
                             'get a newer Easy AACP, or use valinet\'s own installer.' if new else ''),
                         'Install anyway' if new else 'Install', careful=new):
@@ -2605,7 +3386,7 @@ class App:
                 self.say(2, 'Copying file %d of %d. Leave the cable in.' % (min(count[0], total), total))
 
         def done(result):
-            self.bar.configure(value=1.0)
+            self.bar.set(1.0)
             self.went_back = False
             self.set_status(1, describe(self.car))
             self.set_status(2, 'Done. The old version is still there if you want it back.'
@@ -2642,9 +3423,7 @@ class App:
             self.restart_only()
             return
         if not self.ask('Restart iDrive?', '- The new version checks itself for 2 minutes after that.\n'
-                        '- Leave the ignition on and do not lock the car until this window says it is done.' + (
-                            '\n- Take the emergency stick out first, else CarPlay / Android Auto stays off.'
-                            if self.car['off'] == 'stick' else ''), 'Restart'):
+                        '- Leave the ignition on and do not lock the car until this window says it is done.', 'Restart'):
             return
         password = self.login[2]
 
@@ -2658,7 +3437,6 @@ class App:
             except Exception as exc:
                 raise RuntimeError('%s\nThe restart was not sent.' % said(exc))
             try:
-                stick = any(exists(nbt, '%s/%s' % (place, STICK_FILE)) for place in STICK_PLACES)
                 engine.reboot(nbt, self.log, host=self.login[0])
             finally:
                 nbt.close()
@@ -2666,7 +3444,7 @@ class App:
             try:
                 version = wait_until_good(connect, lambda text: self.waiting(3, text))
             except SwitchedOff as exc:
-                return exc, exc.car, False
+                return exc, exc.car
             except RuntimeError:
                 self.look_again()               # what is on the car now, for the next step
                 raise
@@ -2674,19 +3452,14 @@ class App:
             if not car:
                 raise Trouble('%s runs and passed its check, only the connection was lost after it.\nNext: connect again '
                               'if you want to change something.' % version, 1, 'Connection lost')
-            return version, car, stick and car['stick']
+            return version, car
 
         def done(result):
-            version, self.car, ignored = result
+            version, self.car = result
             self.set_status(1, describe(self.car))
             if isinstance(version, SwitchedOff):
                 self.show_state(version.title, step=3)
                 self.set_status(3, str(version))
-                return
-            if ignored:
-                self.show_state('Emergency stick did not work', step=3)
-                self.set_status(3, 'iDrive is back and %s is running, although the emergency stick is in. Do not count on the '
-                                   'stick in this car.\nTo switch everything off, use "Uninstall".' % version)
                 return
             self.set_status(3, 'All good, %s is running. Plug in the phone; hold BACK to open CarPlay / Android Auto. '
                                'The first connection can take 3 minutes.' % version)
@@ -2771,7 +3544,7 @@ class App:
                     'Uninstall', careful=True):
             def done(result):
                 self.set_status(1, describe(self.car))
-                self.set_status(3, 'Removed. Hold the power button for about 30 seconds to restart iDrive.')
+                self.set_status(3, 'Removed. Now click "Restart iDrive": it is gone from the screen after that.')
             self.work(3, self.with_car(lambda nbt: engine.uninstall(nbt, self.log), left_uninstall), done,
                       ('Removing', 'Removed', 'Not removed'))
 

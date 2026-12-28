@@ -1,10 +1,10 @@
-# Once a week: did valinet publish a release the Easy AACP cannot install yet? Then it opens one issue that says what
-# to do. It changes no code and publishes nothing. The app itself needs no such thing: it asks for releases on every click.
+# Once a day: did valinet publish a release the Easy AACP cannot use yet, with the cable or on a USB stick? Then it opens one
+# issue for it that says what to do. It changes no code and publishes nothing. The app itself needs no such thing: it asks for releases on every click.
 name: upstream-watch
 
 on:
   schedule:
-    - cron: '23 5 * * 1'
+    - cron: '23 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,20 +30,26 @@ jobs:
           python -m pip install --quiet "paramiko>=3.4,<4"
           python app/check_upstream.py --github
 
-      - name: One issue for it, unless there is one
-        if: steps.look.outputs.title != ''
+      - name: One issue for each, unless there is one
+        if: steps.look.outputs.cable != '' || steps.look.outputs.usb != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: ${{ steps.look.outputs.title }}
+          CABLE: ${{ steps.look.outputs.cable }}
+          USB: ${{ steps.look.outputs.usb }}
         run: |
           if [ "$(gh api "repos/$GH_REPO" --jq .has_issues)" != true ]; then
-            echo "::warning::$TITLE (issues are off in this repository, so this is only said here)"
+            echo "::warning::$CABLE $USB (issues are off in this repository, so this is only said here)"
             exit
           fi
           titles=$(gh api "repos/$GH_REPO/issues?state=all&per_page=100" --jq '.[].title')     # stops here when that fails
-          if grep -Fxq "$TITLE" <<<"$titles"; then
-            echo "There is an issue already."
-          else
-            gh issue create --title "$TITLE" --body-file report.md
-          fi
+          one() {
+            if [ -z "$1" ]; then return; fi
+            if grep -Fxq "$1" <<<"$titles"; then
+              echo "There is an issue already: $1"
+            else
+              gh issue create --title "$1" --body-file "$2"
+            fi
+          }
+          one "$USB" usb.md
+          one "$CABLE" cable.md

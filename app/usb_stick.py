@@ -1,12 +1,13 @@
 """Installing with a USB stick instead of the cable. This only writes files to a stick; the car does the rest.
 
-NBT: valinet's own function (nbt_aa_installer_150.py, his file of 2026.12.24.150, unchanged; the part for sticks is the same in
-.154) writes UPD12345.BIN with his release NBT_TAG. In the car
+NBT: valinet's own function (nbt_aa_installer_150.py, his file of 2026.12.24.150, unchanged) writes UPD12345.BIN with his newest
+release, as long as the installer in it makes sticks exactly like that file does (stick_code). In the car
 Settings > Software update puts it on the head unit, and at the next start valinet's loader moves it into the slot that is not
 in use. Always without "SRM", his experimental way around the coding: that one has no proven way back.
 
 CIC: the release of the project itself, unchanged, unpacked onto the stick. Which release is written here with its SHA-256.
 """
+import ast
 import hashlib
 import io
 import os
@@ -16,8 +17,36 @@ from pathlib import Path, PurePosixPath
 
 import nbt_aa_installer_150 as v150
 
-NBT_TAG = 'v2026.12.25.154-0d6c4616'        # the release that was looked at for this. Another one: read what changed first
+NBT_TAG = 'v2026.12.25.154-0d6c4616'        # the last one somebody looked at: used when no newer one fits
+# What decides which bytes land in the car, by name in valinet's installer. Not his whole file: that changes with every release.
+STICK_PARTS = ('RT_DIR', 'PLUGIN_DIR', 'UPDATE_DIR', 'SRM_DIR', 'SRM_CFG', 'SRM_GUARD', 'SRM_FILES', 'USB_BIN', 'USB_BIN_LEGACY',
+               'SWIP_PREFIX', 'SWIP_IDENT', 'SWIP_LINK_TARGET', 'SWIP_MTIME', 'load_manifest', '_swip_regular', '_entry_target',
+               'staged_entries', 'bootstrap_entries', 'build_swip_update', 'write_usb_update')
+STICK_CODE = 'e533c928512822ca86a1e2e62eb81c7b25e265f392029a6b83e8e3d8af929209'     # of nbt_aa_installer_150.py
 MARGIN = 5 * 1024 * 1024
+
+
+def stick_code(source):
+    """SHA-256 of the STICK_PARTS in this nbt_aa_installer.py (bytes), or 'unknown'. Only reads it, nothing of it runs."""
+    try:
+        text = source.replace(b'\r\n', b'\n').decode('utf-8')
+        found = {}
+        for node in ast.parse(text).body:
+            names = [node.name] if isinstance(node, ast.FunctionDef) else \
+                [t.id for t in node.targets if isinstance(t, ast.Name)] if isinstance(node, ast.Assign) else []
+            for name in names:
+                found[name] = found.get(name, '') + ast.get_source_segment(text, node) + '\n'
+    except (SyntaxError, ValueError, RecursionError):
+        return 'unknown'
+    if any(name not in found for name in STICK_PARTS):
+        return 'unknown'
+    return hashlib.sha256(''.join(found[name] for name in STICK_PARTS).encode('utf-8')).hexdigest()
+
+
+def fits_stick(manifest):
+    """Raises InstallError when a file of this release has no place on a stick."""
+    v150.staged_entries({'files': [dict(f, data=b'') for f in manifest['files']]}, 'auto')
+    v150.bootstrap_entries({'files': [dict(f, data=b'') for f in manifest['files']]})
 
 
 def _no_other_update(drive):
@@ -54,13 +83,13 @@ KEEP = re.compile(r'\.|system volume information$|\$recycle\.bin$|mfi$|cplset$|c
                   r'(install|instmenu|cplinstall|aainstall|aauninstall|aasettings|cicinfo|maxfps|keymap|video|driver|gps)\.txt$')
 
 
-def get_zip(source, fetch, cache):
+def get_zip(source, fetch, cache, progress=None):
     """The project's zip, from this computer when it is here. Never one with another SHA-256."""
     address, wanted = source
     kept = Path(cache) / (wanted[:12] + '.zip')
     if kept.is_file() and hashlib.sha256(kept.read_bytes()).hexdigest() == wanted:
         return kept.read_bytes()
-    data = fetch(address)
+    data = fetch(address, progress) if progress else fetch(address)
     if hashlib.sha256(data).hexdigest() != wanted:
         raise v150.InstallError('The download is not the file this app knows, so it was not used. Try again. If it stays like '
                                 'this, get a newer version of this app.')

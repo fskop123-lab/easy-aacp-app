@@ -16,7 +16,7 @@ in it mean files of that project.
 
 ## For the CIC
 
-Not included here. The app downloads these when the user asks for them, unchanged, with their licenses in the package:
+Not included here, and not offered in this version of the app ("coming soon"). They are the projects it is meant for:
 
 - CarPlay: <https://github.com/wdijahah/bmw-cic-mmi>, GPL-3.0 with parts under PolyForm Noncommercial 1.0.0
 - Android Auto: <https://github.com/josemalm32/bmw-cic-androidauto>, PolyForm Noncommercial 1.0.0.
@@ -25,6 +25,6 @@ Not included here. The app downloads these when the user asks for them, unchange
 ## In the Windows app
 
 Python, Tcl/Tk and paramiko (LGPL-2.1, <https://www.paramiko.org/>) with cryptography, bcrypt, PyNaCl and cffi
-(Apache-2.0/BSD/MIT), packed with PyInstaller (GPL-2.0 with bootloader exception).
+(Apache-2.0/BSD/MIT), packed with PyInstaller (GPL-2.0 with bootloader exception). Their license texts are inside the .exe.
 
 BMW, iDrive, Apple CarPlay and Android Auto are trademarks of their owners, who have nothing to do with this project.

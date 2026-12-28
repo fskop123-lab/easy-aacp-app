@@ -3,22 +3,23 @@
 ## What this is
 
 **Easy AACP** is a Windows app for BMW owners who are not technicians. It installs the CarPlay and Android Auto software of other
-projects: valinet's on the NBT (iDrive 4), wdijahah's and josemalm32's on the CIC (iDrive 3). It has none of that software in it:
-it downloads their releases. Improve the software in the car in their repositories, not here.
+projects: for now only valinet's, on the NBT (iDrive 4). The CIC (iDrive 3) is "Coming soon": the app makes no stick for it, and no text
+may promise one. The app has none of the software in it: it downloads releases. Improve the software in the car in its own repository.
 
 | File | What |
 |---|---|
 | `app/easy_aacp.py` | The app: window, download, messages. `VERSION`, `NEWEST`, `INSTALLERS`, `TESTED` are at the top |
 | `app/cars.py` | Which head unit is it, does it work. Knowledge only |
-| `app/usb_stick.py` | Sticks for installing without the cable, NBT and CIC. Pinned releases |
+| `app/usb_stick.py` | Sticks for installing without the cable. NBT: valinet's newest release that fits, or the one of a pasted link. CIC: coming soon, not offered |
 | `app/nbt_aa_installer_150.py` | valinet's installer of 2026.12.24.150, unchanged, only for its USB function |
 | `app/nbt_ssh_unlock.py` | The one-time SSH step, for "Unlock SSH (first time)" |
-| `app/check_upstream.py` | For the owner: is there a release of valinet the app cannot install |
+| `app/check_upstream.py` | For the owner: is there a release of valinet the app cannot use |
 | `app/test_*.py` | Tests, all without a car |
+| `tools/old_version_stick.py` | Not part of the app: a stick for cars with a version from before 2026.12.24 |
 | `app/build_windows.ps1`, `build_mac.sh`, `easy.ico` | Building the app |
 | `RELEASE_NOTES.md` | Text of the next release |
 | `.github/workflows/windows-app.yml` | Tests, `.exe`, draft release |
-| `.github/workflows/upstream-watch.yml` | Weekly look at valinet's releases |
+| `.github/workflows/upstream-watch.yml` | Daily look at valinet's releases |
 | `README.md` | The front page |
 | `docs/` | [Compatibility](docs/COMPATIBILITY.md), [roadmap](docs/ROADMAP.md), [updating](docs/UPDATING.md) |
 
@@ -50,6 +51,8 @@ it downloads their releases. Improve the software in the car in their repositori
 - Everything that goes wrong becomes one short title and one text that says **what it means for the car and what to do next**
   (`Trouble`, `Stages`, the `left_...` functions). Only write what the order of the steps in `nbt_aa_installer.py` makes certain.
 - A download counts only after its SHA-256 fits. Releases that need another way to install are not offered.
+- A pasted link (only for the stick) goes through the same checks. If it is not valinet/nbt-aacp, the app asks first. The app never
+  chooses another project by itself.
 - Buttons that change the car are not blocked for people who know what they do. They explain and ask.
 - Colors in `UI`, sizes through `px()` (sharp at 100 to 200 %), and the window must fit 1366 x 768.
 - Texts for people without technical knowledge: short, the important word in bold, no jargon, no "simply".
@@ -62,7 +65,7 @@ cd app
 python easy_aacp.py                  the app
 python test_easy_aacp.py             download, install, errors, on a pretend car
 python test_nbt_ssh_unlock.py       the SSH step
-python test_companion.py            car check, versions, emergency stick, texts that must agree
+python test_companion.py            car check, versions, USB sticks, texts that must agree
 python test_window.py      the real window, clicked through. On Linux: xvfb-run -a python test_window.py
 ```
 

@@ -22,9 +22,13 @@ VSVersionInfo(
     VarFileInfo([VarStruct('Translation', [1033, 1200])])])
 "@ | Set-Content -Encoding ascii build\version.txt
     # whoever gets the app gets the license and the notices with it (LICENSE, "Notices"): they are in the .exe
+    # so do the licenses of the libraries in it
+    $python_license = Join-Path (& $Python -c 'import sys; print(sys.base_prefix)') 'LICENSE.txt'
+    if (-not (Test-Path $python_license)) { throw 'The license of Python was not found' }
     & $Python -m PyInstaller --noconfirm --clean --onefile --windowed --name Easy-AACP `
         --icon "$PSScriptRoot\easy.ico" --version-file "$PSScriptRoot\build\version.txt" `
         --add-data "$PSScriptRoot\..\LICENSE;." --add-data "$PSScriptRoot\..\NOTICE.md;." --add-data "$PSScriptRoot\..\NOTICE-nbt-aacp.md;." `
+        --add-data "$python_license;python" --copy-metadata paramiko --copy-metadata bcrypt --copy-metadata pynacl --copy-metadata cffi `
         --distpath dist --workpath build --specpath build "$PSScriptRoot\easy_aacp.py"
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
     (Get-Item dist\Easy-AACP.exe).VersionInfo | Format-List FileDescription, FileVersion
