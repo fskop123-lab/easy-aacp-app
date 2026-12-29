@@ -40,7 +40,7 @@ body:
     id: versions
     attributes:
       label: Version of the app, and of what it installed
-      placeholder: 1.0-beta4, 2026.12.25.154
+      placeholder: 1.0-beta6, 2026.12.25.154
     validations:
       required: true
 
