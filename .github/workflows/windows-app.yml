@@ -159,13 +159,22 @@ jobs:
 
       - name: Tests of the window (no car)
         timeout-minutes: 15
-        run: python app/test_window.py
+        run: |
+          # what failed also goes to the page of the run, where it can be read without signing in
+          python app/test_window.py > window.txt 2>&1 && ok=1 || ok=0
+          cat window.txt
+          [ $ok = 1 ] || { echo "::error::$(grep -v '^ok' window.txt | tail -40 | cut -c1-600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
 
       - name: Build the Mac app
-        run: PYTHON=python3.13 sh app/build_mac.sh
+        if: ${{ !cancelled() }}
+        run: |
+          PYTHON=python3.13 sh app/build_mac.sh > build.txt 2>&1 && ok=1 || ok=0
+          cat build.txt
+          [ $ok = 1 ] || { echo "::error::$(tail -25 build.txt | cut -c1-600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
 
       # as somebody gets it: out of the zip, and without the Python of this machine, whose certificates would hide missing ones
       - name: Start the app
+        if: ${{ !cancelled() }}
         run: |
           mkdir out && ditto -x -k app/dist/Easy-AACP-mac.zip out
           sudo mv /Library/Frameworks/Python.framework /Library/Frameworks/Python.away
@@ -175,6 +184,7 @@ jobs:
           sleep 6
           screencapture -x "on-${{ matrix.on }}.png" || true
           cat "$log"
+          echo "::notice::$(head -1 "$log"), open: $(pgrep -fl Easy-AACP | head -1)"
           pgrep -fl Easy-AACP
           pkill -f Easy-AACP
           sudo mv /Library/Frameworks/Python.away /Library/Frameworks/Python.framework
