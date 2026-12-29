@@ -12,6 +12,7 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## New in this version
 
+- **Windows called beta 6 a virus. That was a false alarm:** the app is packed anew, and scanned with Microsoft Defender before it goes online.
 - **Format is always there:** next to the USB stick is a button that wipes and formats it. It asks first, and says that everything on the
   stick will be deleted.
 - **An old file on the stick?** The app sees it right away and offers to format. Before, it stopped with "Use an empty stick".

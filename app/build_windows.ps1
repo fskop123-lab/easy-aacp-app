@@ -15,7 +15,8 @@ VSVersionInfo(
   ffi=FixedFileInfo(filevers=($($numbers[0..3] -join ', ')), prodvers=($($numbers[0..3] -join ', '))),
   kids=[StringFileInfo([StringTable('040904B0', [
     StringStruct('FileDescription', 'Easy AACP (unofficial)'),
-    StringStruct('ProductName', 'Easy AACP'),
+    StringStruct('CompanyName', 'fskop123-lab'), StringStruct('Comments', 'https://github.com/fskop123-lab/easy-aacp-app'),
+    StringStruct('ProductName', 'Easy AACP'), StringStruct('InternalName', 'Easy-AACP'),
     StringStruct('FileVersion', '$version'), StringStruct('ProductVersion', '$version'),
     StringStruct('OriginalFilename', 'Easy-AACP.exe'),
     StringStruct('LegalCopyright', 'the NBT Android Auto contributors, PolyForm Noncommercial 1.0.0')])]),

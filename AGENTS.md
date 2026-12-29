@@ -80,6 +80,8 @@ python test_window.py      the real window, clicked through. On Linux: xvfb-run 
 2. Changed the window? Look at it, at 100 % and at 150 %.
 3. Changed what the app can do? Then `README.md`, `RELEASE_NOTES.md` too.
 4. Small commits that say what changes for the user. Read the whole diff once for personal data before anything goes out.
+5. A release: first scan the finished `.exe`, that very file, with Microsoft Defender switched on. 1.0-beta6 passed all tests and was
+   then called a virus on PCs. Never ask anybody to switch their virus scanner off.
 
 ## Words
 
