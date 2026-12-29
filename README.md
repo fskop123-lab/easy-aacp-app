@@ -1,15 +1,14 @@
 # Easy AACP: CarPlay and more on your BMW's original screen
 
-A free app for Windows and Mac that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
+A free Windows app that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
 with just a USB stick. No new screen, no special cable.
 
 ### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.exe)
 
 One file, nothing to install. Windows shows a warning because the app is not signed: click *More info*, then *Run anyway*.
 
-### [Download for Mac](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP-mac.zip)
-
-New: nobody has used a stick from it in a car yet. See [how to open it on a Mac](#open-it-on-a-mac). A phone or tablet cannot make the stick.
+**On a Mac?** The Mac app is not ready yet. An AI agent can make the stick on your Mac today, see [step 1](#1-on-your-computer). A phone or
+tablet cannot make it.
 
 ![Apple CarPlay on the original screen of a 2013 BMW F10](docs/images/carplay.jpg)
 
@@ -59,8 +58,9 @@ You need a USB stick of 32 GB or less, and a phone cable that carries data.
 2. Plug in the USB stick. If the app asks to format it, everything on the stick is deleted.
 3. Click **Make the stick**. Pull it out when the app says so.
 
-Do you use an AI agent such as Claude Code or Codex? It can make the stick for you. Tell it: *"Read
-https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md and make the stick for my BMW with me."*
+Do you use an AI agent such as Claude Code or Codex? It can make the stick for you, on Windows or on a Mac. Tell it: *"Read
+https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md and make the stick for my BMW with me."* Nobody has used a stick made
+on a Mac in a car yet.
 
 ### 2. In your car
 
@@ -81,14 +81,6 @@ https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md and ma
 
 **Updating?** If this CarPlay is in your car already, make a new stick and do the same, but replace step 4: hold **BACK**, press
 **OPTION**, go to **Settings** and choose **Reboot**, under System or Advanced.
-
-## Open it on a Mac
-
-Apple has not checked this app, so your Mac says no the first time. You do this only once:
-
-1. Open the downloaded zip, then double-click **Easy-AACP**. The Mac says it was not opened. Click **Done**, not Move to Trash.
-2. Open **System Settings > Privacy & Security**, scroll down to **Security** and click **Open Anyway**. Type your Mac password.
-3. The Mac asks about files on a removable volume, or about a new accessory? Click **Allow**. That is your USB stick.
 
 ## Something went wrong?
 
