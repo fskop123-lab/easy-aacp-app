@@ -61,8 +61,8 @@ You need a USB stick of 32 GB or less, and a phone cable that carries data.
 ![The first page of the app: choose the screen in your car](docs/images/app.png)
 
 1. Open the app and click **Start** under NBT.
-2. Plug in the USB stick. Old files on it? Click **Format**: that wipes the whole stick, everything on it is deleted.
-3. Click **Make the stick**. Pull it out when the app says so.
+2. Plug in the USB stick and click **Make the stick**. If the stick has to be formatted, the app asks first: that deletes everything on it.
+3. Pull it out when the app says so.
 
 Do you use an AI agent such as Claude Code or Codex? It can make the stick for you. Tell it: *"Read
 https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md and make the stick for my BMW with me."*

@@ -8,7 +8,7 @@ Working on the code instead? Read [AGENTS.md](../AGENTS.md).
 ## Rules
 
 1. **The owner chooses the stick.** Show what `list` says and ask which one, also when there is only one.
-2. **`--erase` deletes everything on the stick.** First show its name, size and files, and get a clear yes to exactly that.
+2. **`--erase` deletes everything on the stick.** First tell its name, size and how many files are on it, and get a clear yes to exactly that.
 3. Do not format, write or eject with other tools, and do not use `sudo`. If the command says no, tell the owner why.
 4. Do not change this code, and never connect to the car. The stick is enough.
 5. Do not say it is safe or sure to work. This is a beta. In the worst case the screen stops working, and there is no sure repair.

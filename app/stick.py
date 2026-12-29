@@ -43,9 +43,8 @@ def about(stick):
             'It has to be formatted first: "make %s --erase". That deletes everything on it, so ask the owner.' % told['id'] if fits else
             'Take an empty one.' if old else 'Too large. Take a stick of 32 GB or less.')
     if os.path.isdir(root):
-        try:                    # what the owner would lose
-            files = sorted(n for n in os.listdir(root) if not n.startswith('.') and n != 'System Volume Information')
-            told['files'], told['first_files'] = len(files), files[:10]
+        try:                    # how much the owner would lose. Never the names: an AI reads this, and they are private
+            told['files'] = sum(not n.startswith('.') and n != 'System Volume Information' for n in os.listdir(root))
         except OSError as exc:
             told['note'] = easy.ALLOW if easy.MAC and exc.errno == 1 else 'It could not be read (%s).' % (exc.strerror or exc)
     return told

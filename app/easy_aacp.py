@@ -795,6 +795,13 @@ def in_the_way(stick):
     return None
 
 
+def used(stick):
+    """How much is on a stick (an entry of sticks()), as a sentence. Only the size: what the files are called is nobody's
+    business, and this app does not show or pass on their names. '' when Windows does not say."""
+    kind, free, size = stick[2:5]
+    return 'Used: %s.' % (amount(size - free) if size - free >= 10 ** 6 else 'less than 1 MB') if kind and 0 <= free <= size and size else ''
+
+
 def format_stick(stick, log):
     """Formats the stick the owner has said yes to (an entry of sticks()) as FAT32, which deletes what is on it. Looks again
     first that it is still that very one: another stick can have its letter by now. Returns where it is afterwards."""
@@ -2081,6 +2088,7 @@ class UsbStick:
         self.found, self.drive, self.by_hand, self.look, self.asked_app = [], None, None, None, False
         self.wrong = None                   # the stick that has to be formatted first
         self.can_wipe = None                # the stick that can be formatted: that one, or one that is ready
+        self.fresh = None                   # the stick this app has just formatted: the page says so
         self.old = {}                       # sticks with the right format, but something in the way: drive -> in_the_way()
         self.frame = tk.Frame(app.root, background=UI['page'], padx=px(40), pady=px(18))
         self.frame.columnconfigure((0, 2), weight=1)
@@ -2129,6 +2137,7 @@ class UsbStick:
         self.at = at
         self.body = self.app.tk.Frame(self.frame, background=UI['page'])
         self.body.grid(row=0, column=1, sticky='nsew')
+        self.body.lower()                   # the Tab key goes through the page first, then to the small buttons below it
         self.title = self.words(self.body, title, 'state', colour)
         self.line = self.words(self.body, line, wide=self.WIDE, gap=2) if line else None
         return self.body
@@ -2324,9 +2333,9 @@ class UsbStick:
             fits = 0 < size <= FORMAT_LIMIT
             self.name.configure(text='%s (%s)' % (name or 'USB stick', short(root)))
             self.state.configure(foreground=UI['ok' if ready else 'bad'], text=(
-                'Ready to use, %s free' % amount(free) if ready else
-                (old[0] + (' Format it first.' if fits else ' Take an empty one.')) if old else
-                'It has to be formatted first.' if fits else 'Too large. Take a stick of 32 GB or less.'))
+                'Formatted and ready' if ready and root == self.fresh else 'Ready to use, %s free' % amount(free) if ready else
+                (old[0] + (' It has to be formatted.' if fits else ' Take an empty one.')) if old else
+                'The car cannot read it yet. It has to be formatted.' if fits else 'Too large. Take a stick of 32 GB or less.'))
             self.wrong = None if ready or not fits else one
             self.can_wipe = one if fits else None
         elif found:
@@ -2342,22 +2351,27 @@ class UsbStick:
             self.name.configure(text='Plug in a USB stick')
             self.state.configure(text='An empty one, 32 GB or less.' + (' The Mac asks about an accessory? Click Allow. About a disk it cannot '
                                                                         'read? Click Ignore.' if MAC else ''), foreground=UI['soft'])
-        self.choose.configure(text='Format' if self.wrong else 'Change' if one else 'Choose', command=self.ask_format if self.wrong else self.browse,
-                              style='Card.Accent.TButton' if self.wrong else 'Card.TButton')
-        if not self.can_wipe or self.wrong:                 # then "Format" is the big button, or there is nothing to format
+        if self.fresh not in [s[0] for s in found]:
+            self.fresh = None                       # pulled out: the next one can be another stick
+        self.choose.configure(text='Change' if one else 'Choose')
+        if not self.can_wipe or self.wrong:                 # then the big button does it, or there is nothing to format
             self.wipe.pack_forget()
         elif not self.wipe.winfo_manager():
             self.wipe.pack(side='right', padx=(self.app.px(12), 0), after=self.choose)
         self.drive = (one[0] if one else self.by_hand) if ready else None
-        self.main.state(['!disabled' if self.drive else 'disabled'])
+        self.main.configure(text='Format and make the stick' if self.wrong else self.WORDS[self.kind][1])
+        self.main.state(['!disabled' if self.drive or self.wrong else 'disabled'])
+
+    def may_format(self, one, yes):
+        """A clear yes of the owner to losing what is on this stick."""
+        why = WHY_FORMAT if one[2] not in ('FAT32', 'FAT') else (self.old.get(one[0]) or ('', WHY_WIPE))[1]
+        return self.app.ask('Delete everything on this stick?', '%s (%s), %s. %s\n\nFormatting deletes everything on it, and you cannot get it back.\n\n%s' % (
+            one[1] or 'USB stick', short(one[0]), amount(one[4]), used(one), why), yes, careful=True)
 
     def ask_format(self):
-        """Format the stick, after a clear yes."""
+        """Only format the stick, after a clear yes."""
         app, one = self.app, self.can_wipe
-        if app.busy or not one or not app.ask(
-                'Wipe and format this stick?', 'This wipes the whole stick: %s (%s), %s. Everything on it will be deleted, and you cannot get it back.\n\n%s' % (
-                    one[1] or 'the USB stick', short(one[0]), amount(one[4]), (
-                        WHY_FORMAT if one[2] not in ('FAT32', 'FAT') else (self.old.get(one[0]) or ('', WHY_WIPE))[1])), 'Wipe and format', careful=True):
+        if app.busy or not one or not self.may_format(one, 'Delete and format'):
             return
         self.busy = True
         self.page('work', 'Formatting the stick', 'Leave it plugged in.')
@@ -2374,7 +2388,11 @@ class UsbStick:
                 self.stop('The stick is not formatted', error)
             else:
                 self.make(self.kind)
-        app.background(lambda: format_stick(one, app.log), end, end)
+
+        def done(root):
+            self.fresh = root
+            end()
+        app.background(lambda: format_stick(one, app.log), done, end)
 
     def lock(self, on):
         """The ways out of this page, while something runs."""
@@ -2396,8 +2414,8 @@ class UsbStick:
         self.main.pack(anchor='w', pady=(self.app.px(24), 0))
 
     def write(self):
-        app, kind, path = self.app, self.kind, self.drive
-        if app.busy or not path:
+        app, kind, path, wrong = self.app, self.kind, self.drive, self.wrong
+        if app.busy or not (path or wrong):
             return
         link = self.link.get().strip() if kind == 'nbt' and self.own else None
         if link is not None:
@@ -2410,6 +2428,8 @@ class UsbStick:
                     'build that nobody has tried in a car like yours.\n\nThis app checks that the download is complete, not what it '
                     'does. Use it only if you trust who made it.' % where, 'Use it', careful=True):
                 return
+        if wrong and not self.may_format(wrong, 'Delete and continue'):
+            return
         self.busy = True
         body = self.page('work', self.WORDS[kind][2], 'Leave it plugged in.')
         self.copying = Copying(body, app.tk, app.px)
@@ -2439,8 +2459,14 @@ class UsbStick:
             self.lock(False)
 
         def job():
-            version = make_stick(kind, path, app.log, progress=far, link=link)
-            out = eject(path)
+            root = path
+            if wrong:
+                if kind == 'nbt':           # the download first: without internet nothing on the stick is deleted
+                    fetch_version(link, app.log, far)
+                app.events.put(lambda: self.text.configure(text='Formatting the stick'))
+                root = self.drive = format_stick(wrong, app.log)
+            version = make_stick(kind, root, app.log, progress=far, link=link)
+            out = eject(root)
             app.log('The stick is ejected' if out else 'The computer did not let the stick go: it has to be ejected by hand')
             return version, out
 
@@ -2508,6 +2534,11 @@ class UsbStick:
         self.main.pack(side='right', padx=(px(20), 0))
         self.words(low, 'Take a photo of this page with your phone', 'step', 'text', 'side', gap=3)
         self.words(low, 'You need these steps in the car.', 'base', 'soft', 'side', gap=2)
+
+
+def fetch_version(link, log, progress=None):
+    """The version for the stick is on this computer after it."""
+    return get_linked(link, log, progress) if link else get_stick_release(log, progress=progress)
 
 
 def make_stick(kind, path, log, fetch=fetch, cache=None, progress=None, link=None):

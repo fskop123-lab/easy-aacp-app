@@ -14,6 +14,10 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 - **The Windows app is now a folder in a zip.** Windows took beta 6 and beta 7 for a virus. Those were one file that unpacked itself at every
   start, which some harmful programs do too.
+- **Formatting is one click less to find:** does the stick have to be formatted? Then the big button does it all. It shows how much is on
+  the stick, asks, formats it and makes it. The download comes first, so nothing is deleted when the internet does not work.
+- **Your file names stay yours:** the helper for AI agents (`stick.py`) told the agent the first 10 file names on the stick. Now it only
+  tells how many there are. The app itself never did that.
 - **Ready for valinet's next versions:** his newest test versions (2026.12.29.203 and .204) can go on a stick with "Use my own link".
 - **The cable says that it is old:** with an ENET cable the app installs nothing newer than 2026.12.14.48. It now tells you that before it
   installs, and that a USB stick gets the newest version.

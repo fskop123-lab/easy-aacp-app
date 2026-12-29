@@ -579,6 +579,7 @@ def test_helpers():
               and usb.cable.winfo_rooty() + usb.cable.winfo_height() <= w.root.winfo_rooty() + w.root.winfo_height(),
               'usb: all of the page fits, %s' % what)
     check(usb.frame.winfo_ismapped() and not app.side.winfo_ismapped() and not app.screen.winfo_ismapped(), 'home: only the USB stick is seen')
+    check(usb.frame.tk_focusNext() == usb.start, 'home: the Tab key begins with Start')
     check(usb.at == 'home' and list(usb.cards) == ['nbt', 'cic'] and 'Coming soon' in words(usb.cards['cic']), 'home: NBT and CIC, the CIC is coming soon')
     w.root.geometry('%dx%d' % w.root.minsize())         # the smallest window it can be
     whole('start')
@@ -602,26 +603,46 @@ def test_helpers():
     wrong, real_ask, asked, formatted = one[:2] + ('exFAT', 5, 16 * 10 ** 9, 7), app.ask, [], []
     easy.sticks = lambda: [wrong]
     w.wait(1.4)
-    check('formatted first' in usb.state['text'] and usb.main.instate(['disabled']) and usb.choose['text'] == 'Format', 'usb: a stick the car cannot read')
+    check('has to be formatted' in usb.state['text'] and usb.main.instate(['!disabled']) and usb.main['text'] == 'Format and make the stick'
+          and not usb.wipe.winfo_ismapped(), 'usb: a stick the car cannot read, one button does it all')
     whole('a stick to be formatted')
-    easy.format_stick = lambda stick, log: formatted.append(stick)
+    order, real_make, real_fetch = [], easy.make_stick, easy.fetch_version
+    easy.format_stick = lambda stick, log: order.append('format') or formatted.append(stick) or 'G:\\'
+    easy.fetch_version = lambda link, log, progress=None: order.append('download')
+    easy.make_stick = lambda kind, path, log, progress, link=None: order.append((kind, path)) or '2026.12.28.182'
     for answer in (False, True):
-        app.ask = lambda title, text, yes, careful=False, more=(): asked.append((text, yes, careful)) or answer
-        w.do(usb.choose.invoke)
+        app.ask = lambda title, text, yes, careful=False, more=(): asked.append((title + text, yes, careful)) or answer
+        w.do(usb.main.invoke)
         w.wait(0.4)
-        check(formatted == [wrong] * answer and usb.at == 'make', 'usb: formatted only after a yes, %s' % answer)
-    check('CARPLAY (E:)' in asked[0][0] and '16 GB' in asked[0][0] and 'deleted' in asked[0][0] and asked[0][1:] == ('Wipe and format', True) and 'wipes the whole stick' in asked[0][0], 'usb: says what will be deleted')
+        check(formatted == [wrong] * answer and usb.at == ('out' if answer else 'make'), 'usb: formatted only after a yes, %s' % answer)
+    check(order == ['download', 'format', ('nbt', 'G:\\')], 'usb: the download, then the format, then the stick %s' % order)
+    check('CARPLAY (E:)' in asked[0][0] and '16 GB' in asked[0][0] and 'Used: 16 GB' in asked[0][0] and 'cannot get it back' in asked[0][0]
+          and 'Delete everything' in asked[0][0] and asked[0][1:] == ('Delete and continue', True), 'usb: says what will be deleted')
+    # no internet: the stick stays as it is
+    easy.fetch_version = lambda link, log, progress=None: (_ for _ in ()).throw(easy.InstallError('No internet.'))
+    usb.make()
+    w.until(lambda: usb.wrong == wrong)
+    w.do(usb.main.invoke)
+    check(usb.at == 'stop' and len(formatted) == 1 and 'No internet' in usb.text['text'], 'usb: without internet nothing is deleted')
+    # the removal stick needs no download
+    del order[:]
+    usb.make('nbt-off')
+    w.until(lambda: usb.wrong == wrong)
+    w.do(usb.main.invoke)
+    check(order == ['format', ('nbt-off', 'G:\\')] and usb.at == 'out', 'usb: the removal stick, formatted first %s' % order)
+    easy.make_stick, easy.fetch_version = real_make, real_fetch
+    usb.make()
     # the right format, but an old file for the car is on it: the app offers to format that one too
     real_way, blocked = easy.in_the_way, [('An old file is in the way.', 'There is an old file for the car on it (UPD99999.BIN).')]
     easy.sticks, easy.in_the_way = lambda: [one], lambda stick: blocked[0]
     w.until(lambda: 'in the way' in usb.state['text'])
-    check('Format it first' in usb.state['text'] and usb.main.instate(['disabled']) and usb.choose['text'] == 'Format', 'usb: an old file is in the way, Format is offered')
+    check('has to be formatted' in usb.state['text'] and usb.main['text'] == 'Format and make the stick' and usb.choose['text'] == 'Change', 'usb: an old file is in the way, the big button formats')
     whole('an old file on the stick')
-    easy.format_stick = lambda stick, log: formatted.append(stick) or blocked.__setitem__(0, None)
-    w.do(usb.choose.invoke)
+    easy.format_stick = lambda stick, log: formatted.append(stick) or blocked.__setitem__(0, None) or stick[0]
+    w.do(usb.ask_format)
     w.until(lambda: usb.at == 'make' and usb.drive)
     check(formatted[-1] == one and 'UPD99999.BIN' in asked[-1][0] and 'cannot get it back' in asked[-1][0], 'usb: says which file, deletes it only after a yes')
-    check(usb.main.instate(['!disabled']) and 'Ready' in usb.state['text'], 'usb: ready after that')
+    check(usb.main.instate(['!disabled']) and usb.state['text'] == 'Formatted and ready' and usb.main['text'] == 'Make the stick', 'usb: ready after that, and says so')
     # a stick that is ready can be formatted too
     check(usb.wipe.winfo_ismapped() and usb.choose['text'] == 'Change', 'usb: Format is always there')
     whole('a stick that is ready')
@@ -634,10 +655,14 @@ def test_helpers():
     w.until(lambda: 'Too large' in usb.state['text'])
     check(not usb.wipe.winfo_ismapped(), 'usb: no Format for one that is too large')
     easy.in_the_way = real_way
+    check([easy.used(one[:2] + part) for part in (('NTFS', 13 * 10 ** 9, 16 * 10 ** 9, 1), ('FAT32', 100, 200, 1), ('FAT32', 200, 200, 1), ('', 0, 200, 1))]
+          == ['Used: 3 GB.', 'Used: less than 1 MB.', 'Used: less than 1 MB.', ''], 'used: how much is on it')
     easy.sticks = lambda: [wrong]
     w.until(lambda: usb.wrong == wrong)
     easy.format_stick = lambda stick, log: (_ for _ in ()).throw(easy.InstallError('Another program is using this stick.'))
-    w.do(usb.choose.invoke)
+    easy.fetch_version = lambda link, log, progress=None: None
+    w.do(usb.main.invoke)
+    easy.fetch_version = real_fetch
     check(usb.at == 'stop' and 'Another program' in usb.text['text'] and usb.cable.instate(['!disabled']), 'usb: not formatted, says why')
     app.ask = real_ask
     usb.make()
