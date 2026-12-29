@@ -17,12 +17,17 @@ on:
         description: Also make a draft release
         type: boolean
         default: false
+      from_run:
+        description: Draft from the files of this run (its number in the address), when all its tests passed. Builds nothing again
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: ${{ !inputs.from_run }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -129,6 +134,7 @@ jobs:
           if-no-files-found: error
 
   mac:
+    if: ${{ !inputs.from_run }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 30
     strategy:
@@ -203,6 +209,7 @@ jobs:
           if-no-files-found: error
 
   mac-window:
+    if: ${{ !inputs.from_run }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 25
     strategy:
@@ -223,31 +230,52 @@ jobs:
           sh .github/say.sh python app/test_window.py ${{ matrix.part }}
 
   draft-release:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    if: >-
+      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.draft && (inputs.from_run ||
+      (needs.build.result == 'success' && needs.mac.result == 'success' && needs.mac-window.result == 'success')) }}
     needs: [build, mac, mac-window]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.from_run || github.run_id }}
     steps:
       - uses: actions/checkout@v6
-
-      - uses: actions/download-artifact@v8      # older ones cannot fetch the .exe, which is not in a zip
         with:
-          path: built
+          fetch-depth: 0
 
       - name: Draft release
         run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          run="repos/$GH_REPO/actions/runs/$RUN"
+          tested=$(gh api "$run" --jq .head_sha)
+          bad=$(gh api "$run/jobs?per_page=100" --jq '[.jobs[] | select(.name != "draft-release") | select(.conclusion != "success") | .name] | join(", ")')
+          count=$(gh api "$run/jobs?per_page=100" --jq '[.jobs[] | select(.name != "draft-release")] | length')
+          [ -z "$bad" ] && [ "$count" -ge 7 ] || { echo "::error::not all tests of run $RUN passed: $bad ($count)"; exit 1; }
+          git diff --quiet "$tested" HEAD -- app || { echo "::error::the app is not the one that was tested in run $RUN"; exit 1; }
           version=$(sed -nE "s/^VERSION = '([0-9A-Za-z.-]+)'.*/\1/p" app/easy_aacp.py)
           test -n "$version"
-          mkdir out
-          # -type f: each one is in a folder with the name of its artifact, so there is a folder Easy-AACP.exe too
-          find built -type f \( -name Easy-AACP.exe -o -name Easy-AACP-mac.zip -o -name Easy-AACP-python.zip \) -exec cp -v {} out/ \;
+          mkdir out python
+          # the files as they were uploaded, compared with the SHA-256 GitHub made then
+          get() {
+            read -r id digest < <(gh api "$run/artifacts?per_page=100" --jq ".artifacts[] | select(.name | test(\"$1\")) | \"\(.id) \(.digest)\"" | head -1)
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$2"
+            echo "${digest#sha256:}  $2" | sha256sum -c
+          }
+          get '^Easy-AACP.exe$' out/Easy-AACP.exe
+          get '^Easy-AACP-mac.zip$' out/Easy-AACP-mac.zip
+          get '^Easy-AACP-python-' python/outer.zip
+          unzip -q python/outer.zip Easy-AACP-python.zip -d out
+          head -c 2 out/Easy-AACP.exe | grep -q MZ
+          unzip -l out/Easy-AACP-mac.zip | grep -q 'Easy-AACP.app/Contents/MacOS/Easy-AACP$'
+          unzip -l out/Easy-AACP-python.zip | grep -q 'Easy-AACP-python/stick.py$'
           (cd out && sha256sum Easy-AACP.exe Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # not marked as a pre-release, though it is a beta: GitHub leaves those out of releases/latest, where the
-          # download button of the front page points
-          gh release create "v$version" out/* --draft --latest --target "$GITHUB_SHA" \
+          # download buttons of the front page point
+          gh release create "v$version" out/* --draft --latest --target "$tested" \
             --title "Easy AACP $version" --notes-file RELEASE_NOTES.md
