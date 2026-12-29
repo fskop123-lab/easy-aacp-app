@@ -34,12 +34,14 @@ def number(stick):
 
 def about(stick):
     root, name, kind, free, size = stick[:5]
-    ready, fits = kind in FATS and not easy.in_the_way(stick), 0 < size <= easy.FORMAT_LIMIT
+    old = easy.in_the_way(stick) if kind in FATS else None
+    ready, fits = kind in FATS and not old, 0 < size <= easy.FORMAT_LIMIT
     told = {'id': number(stick), 'name': name, 'place': easy.short(root), 'format': kind, 'size': easy.amount(size), 'free': easy.amount(free),
             'ready': ready, 'needs_erase': not ready and fits}
     if not ready:
-        told['note'] = ('It has to be formatted first: "make %s --erase". That deletes everything on it, so ask the owner.' % told['id'] if fits else
-                        'Too large. Take a stick of 32 GB or less.')
+        told['note'] = (old[1] + ' ' if old else '') + (
+            'It has to be formatted first: "make %s --erase". That deletes everything on it, so ask the owner.' % told['id'] if fits else
+            'Take an empty one.' if old else 'Too large. Take a stick of 32 GB or less.')
     if os.path.isdir(root):
         try:                    # what the owner would lose
             files = sorted(n for n in os.listdir(root) if not n.startswith('.') and n != 'System Volume Information')
