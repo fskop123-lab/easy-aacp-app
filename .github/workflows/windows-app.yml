@@ -277,5 +277,6 @@ jobs:
           (cd out && sha256sum Easy-AACP.exe Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # not marked as a pre-release, though it is a beta: GitHub leaves those out of releases/latest, where the
           # download buttons of the front page point
-          gh release create "v$version" out/* --draft --latest --target "$tested" \
+          # start this from main: GitHub refuses a release of a commit with other workflow files than main has
+          gh release create "v$version" out/* --draft --latest --target "$GITHUB_SHA" \
             --title "Easy AACP $version" --notes-file RELEASE_NOTES.md
