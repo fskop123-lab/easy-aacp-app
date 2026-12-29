@@ -68,6 +68,13 @@ class Window:
             self.root.update()
             time.sleep(0.01)
 
+    def until(self, seen, seconds=10):
+        """Until this is so: some machines draw slowly."""
+        end = time.time() + seconds
+        while not seen() and time.time() < end:
+            self.wait(0.05)
+        return seen()
+
     def idle(self):
         """Until the job is done."""
         end = time.time() + 40
@@ -279,16 +286,17 @@ def test_waits():
     flashed, real_flash, real_long = [], easy.call_back, easy.LONG
     easy.call_back = flashed.append
     try:
+        started = time.monotonic()
         app.buttons[0].invoke()
-        w.wait(1)
-        check(app.busy and '8.0 of 17.0 MB' in w.text and abs(app.bar.part - 8 / 17) < 0.01, 'waits: how much is here')
+        check(w.until(lambda: app.busy and '8.0 of 17.0 MB' in w.text and abs(app.bar.part - 8 / 17) < 0.01), 'waits: how much is here %r' % w.text)
         app.pace.seen[-1] = (time.monotonic() - 9, 8000000)
-        w.wait(0.7)
-        check('still trying' in w.text, 'waits: a stall is said')
+        check(w.until(lambda: 'still trying' in w.text), 'waits: a stall is said %r' % w.text)
         gate.set()
         w.idle()
+        took = time.monotonic() - started
         w.wait(0.6)
-        check(w.title == 'Downloaded' and 'MB' not in w.text and not flashed, 'waits: then the result stays; a short job calls nobody')
+        check(w.title == 'Downloaded' and 'MB' not in w.text and (not flashed or took > 5), 'waits: then the result stays; a short job calls nobody %r'
+              % ((w.title, w.text, round(took, 1)),))
         w.connect()
         w.step(3)
         texts, real = [], easy.wait_until_good
@@ -705,7 +713,7 @@ def test_helpers():
     check('Writing' in seen[1][0] and seen[1][1] is None and usb.at == 'out' and usb.bar.next is None and usb.copying.next is not None and usb.cable.instate(['!disabled']), 'usb: then the stick, then the bar is gone')
     check(any(easy.NOT_OUT in text for text in words(usb.body)), 'usb: Windows did not let it go, says so')
     usb.cable.event_generate('<Enter>')
-    check(str(usb.cable['cursor']) == 'hand2', 'buttons: a hand over them')
+    check(str(usb.cable['cursor']) == easy.HAND, 'buttons: a hand over them')
     easy.make_stick = made
     easy.sticks = lambda: []
     usb.make()

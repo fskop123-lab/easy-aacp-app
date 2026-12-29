@@ -157,14 +157,6 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Tests (no car), and a real disk image
-        if: ${{ !cancelled() }}
-        run: |
-          sh .github/say.sh python -m pip install --quiet --only-binary=:all: -r app/requirements.txt
-          bad=0
-          for test in test_mac_stick test_easy_aacp test_nbt_ssh_unlock test_companion; do sh .github/say.sh python app/$test.py || bad=1; done
-          exit $bad
-
       - name: Build the Mac app
         if: ${{ !cancelled() }}
         run: PYTHON=python3.13 sh .github/say.sh sh app/build_mac.sh
@@ -186,10 +178,13 @@ jobs:
           pkill -f Easy-AACP
           sudo mv /Library/Frameworks/Python.away /Library/Frameworks/Python.framework
 
-      - name: Tests of the window (no car)
+      - name: Tests (no car), and a real disk image
         if: ${{ !cancelled() }}
-        timeout-minutes: 15
-        run: sh .github/say.sh python app/test_window.py
+        run: |
+          sh .github/say.sh python -m pip install --quiet --only-binary=:all: -r app/requirements.txt
+          bad=0
+          for test in test_mac_stick test_easy_aacp test_nbt_ssh_unlock test_companion; do sh .github/say.sh python app/$test.py || bad=1; done
+          exit $bad
 
       - name: Upload the picture
         if: always()
@@ -207,9 +202,29 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  mac-window:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-26, macos-15-intel]
+        part: ['order any_order damaged lost waits newer_installer', 'unlock unlock_closed_early questions helpers switched_off only_good_one']
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Tests of the window (no car)
+        run: |
+          sh .github/say.sh python -m pip install --quiet --only-binary=:all: -r app/requirements.txt
+          sh .github/say.sh python app/test_window.py ${{ matrix.part }}
+
   draft-release:
     if: github.event_name == 'workflow_dispatch' && inputs.draft
-    needs: [build, mac]
+    needs: [build, mac, mac-window]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

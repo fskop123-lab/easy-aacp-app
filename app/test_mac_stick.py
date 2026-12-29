@@ -20,7 +20,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import easy_aacp as easy  # noqa: E402
 import mac_stick as mac  # noqa: E402
 import stick as command  # noqa: E402
-from test_easy_aacp import FAILED, check  # noqa: E402
+
+FAILED = []
+
+
+def check(good, what):
+    """As in test_easy_aacp.py, which needs paramiko: this file runs with nothing but Python."""
+    print('%s %s' % ('ok   ' if good else 'FAIL ', what))
+    if not good:
+        FAILED.append(what)
+
 
 GB = 10 ** 9
 STICK = {'DeviceIdentifier': 'disk4', 'WholeDisk': True, 'Internal': False, 'BusProtocol': 'USB', 'RemovableMedia': True, 'VirtualOrPhysical': 'Physical',
