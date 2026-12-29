@@ -49,10 +49,14 @@ def fits_stick(manifest):
     v150.bootstrap_entries({'files': [dict(f, data=b'') for f in manifest['files']]})
 
 
+def other_updates(drive):
+    """The NBT takes any UPD*.BIN it finds: ours has to be the only one. The names of the others."""
+    return [p.name for p in Path(drive).iterdir()
+            if re.fullmatch(r'UPD.*\.BIN', p.name, re.IGNORECASE) and p.name.upper() != v150.USB_BIN]
+
+
 def _no_other_update(drive):
-    """The NBT takes any UPD*.BIN it finds: ours has to be the only one."""
-    others = [p.name for p in Path(drive).iterdir()
-              if re.fullmatch(r'UPD.*\.BIN', p.name, re.IGNORECASE) and p.name.upper() != v150.USB_BIN]
+    others = other_updates(drive)
     if others:
         raise v150.InstallError('Another update file is on this stick (%s). Use an empty stick.' % ', '.join(others))
 

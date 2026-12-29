@@ -34,7 +34,7 @@ def number(stick):
 
 def about(stick):
     root, name, kind, free, size = stick[:5]
-    ready, fits = kind in FATS, 0 < size <= easy.FORMAT_LIMIT
+    ready, fits = kind in FATS and not easy.in_the_way(stick), 0 < size <= easy.FORMAT_LIMIT
     told = {'id': number(stick), 'name': name, 'place': easy.short(root), 'format': kind, 'size': easy.amount(size), 'free': easy.amount(free),
             'ready': ready, 'needs_erase': not ready and fits}
     if not ready:

@@ -12,6 +12,12 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## New in this version
 
+- **Format is always there:** next to the USB stick is a button that wipes and formats it. It asks first, and says that everything on the
+  stick will be deleted.
+- **An old file on the stick?** The app sees it right away and offers to format. Before, it stopped with "Use an empty stick".
+
+## New in beta 5
+
 - **For Mac too:** download **Easy-AACP-mac.zip**. It finds, formats and ejects the USB stick like on Windows. It works on Macs with an Apple
   chip and with an Intel one. Tested on GitHub's Macs, but nobody has used a stick from it in a car yet.
 - **For AI agents:** an agent such as Claude Code can now make the stick with one command, see

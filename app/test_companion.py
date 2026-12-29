@@ -417,6 +417,15 @@ def test_usb():
             check(tar.extractfile(tar.getmembers()[-1]).read() == b'uninstall\n', 'usb nbt: the uninstall')
         (stick / 'UPD54321.BIN').touch()
         check(fails(lambda: easy.make_stick('nbt-off', stick, print, None, cache), 'Another update file'), 'usb nbt: another update on the stick')
+        said = easy.in_the_way((str(stick), '', 'FAT32', 10 ** 9, 2 * 10 ** 9, 1))
+        check(said and 'old file' in said[0], 'usb nbt: the page sees it before, and offers to format %s' % (said,))
+        with tempfile.TemporaryDirectory() as empty:
+            look = lambda free: easy.in_the_way((empty, '', 'FAT32', free, 2 * 10 ** 9, 1))
+            check(look(10 ** 9) is None and 'full' in look(10 ** 6)[0], 'usb nbt: an empty stick is fine, a full one is not')
+            (Path(empty) / 'UPD12345.BIN').write_bytes(b'x')
+            check(look(10 ** 9) is None, 'usb nbt: our own file from last time is no reason to format')
+            (Path(empty) / 'Disable_AACP.txt').write_bytes(b'')
+            check(look(10 ** 9), 'usb nbt: the file that switches CarPlay off is')
 
         def pack(*files):
             out = io.BytesIO()

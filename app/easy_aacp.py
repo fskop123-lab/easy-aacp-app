@@ -48,7 +48,7 @@ from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVE
 
 MAC = sys.platform == 'darwin'
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta5'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta6'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
 STOP_FILE = 'disable_aacp.txt'         # valinet's loader is meant to start nothing when a stick has it: not one to install with
@@ -757,6 +757,7 @@ PICK_STICK = 'Choose the USB stick, in the list on the left.'
 LOCKED = 'This stick is write-protected. Look for a small switch on it, or take another one.'
 IN_USE = 'Another program is using this stick. Close its files and windows, then try again.'
 FORMAT_LIMIT = 32 * 1024 ** 3               # Windows makes no FAT32 above that
+ROOM = 25 * 1024 ** 2                       # what a version needs on the stick, and a bit
 
 
 def not_to_format(stick, there, kind, system):
@@ -767,6 +768,20 @@ def not_to_format(stick, there, kind, system):
         return 'That is not the same stick any more. Nothing was deleted. Look which one is plugged in, then try again.'
     if kind != 2 or stick[0][:2].lower() == system[:2].lower() or not 0 < now[4] <= FORMAT_LIMIT:
         return 'This app only formats USB sticks of up to 32 GB. Nothing was deleted.'
+    return None
+
+
+def in_the_way(stick):
+    """Why nothing can be written to a stick (an entry of sticks()) that has the right format, although formatting it would
+    help: (a few words, a sentence), or None. Only looks."""
+    try:
+        old = usb_stick.other_updates(stick[0]) + [n for n in os.listdir(stick[0]) if n.lower() == STOP_FILE]
+    except OSError:                         # make_stick() says what is wrong with it
+        return None
+    if old:
+        return 'An old file is in the way.', 'There is an old file for the car on it (%s). The car could use that one instead.' % ', '.join(old[:3])
+    if stick[3] < ROOM < stick[4]:
+        return 'It is too full.', 'There is not enough space left on it.'
     return None
 
 
@@ -2002,6 +2017,7 @@ class Copying:
 
 WHY_FORMAT = ('The car needs FAT32 with a Master Boot Record, and this stick is set up in another way.' if MAC else
               'The car can only read a stick in the FAT32 format, and this one has another.')
+WHY_WIPE = 'The app can use this stick as it is. You only need this if you want it empty.'
 NOT_OUT = 'Eject it in %s first: another program is using it.' % ('the Finder' if MAC else 'Windows')
 
 
@@ -2054,6 +2070,8 @@ class UsbStick:
         self.kind, self.own, self.link = 'nbt', False, tk.StringVar(app.root)
         self.found, self.drive, self.by_hand, self.look, self.asked_app = [], None, None, None, False
         self.wrong = None                   # the stick that has to be formatted first
+        self.can_wipe = None                # the stick that can be formatted: that one, or one that is ready
+        self.old = {}                       # sticks with the right format, but something in the way: drive -> in_the_way()
         self.frame = tk.Frame(app.root, background=UI['page'], padx=px(40), pady=px(18))
         self.frame.columnconfigure((0, 2), weight=1)
         self.frame.columnconfigure(1, minsize=px(self.WIDE))
@@ -2190,6 +2208,7 @@ class UsbStick:
         tk.Label(self.stick, image=self.images['stick'], background=UI['side'], borderwidth=0).pack(side='left', padx=(0, px(16)))
         self.choose = ttk.Button(self.stick, text='Change', style='Card.TButton', command=self.browse)
         self.choose.pack(side='right', padx=(px(12), 0))
+        self.wipe = ttk.Button(self.stick, text='Format', style='Card.Foot.TButton', command=self.ask_format)
         words = tk.Frame(self.stick, background=UI['side'])
         words.pack(side='left', fill='x', expand=True)
         self.name = self.words(words, ' ', 'step', 'text', 'side')
@@ -2267,9 +2286,11 @@ class UsbStick:
                 found = sticks()
             except OSError:
                 found = []
+            old = {s[0]: in_the_way(s) for s in found if s[2] in ('FAT32', 'FAT')} if self.at == 'make' else {}
 
             def show():
                 if self.body is here and self.at in ('make', 'out'):
+                    self.old = old
                     self.look = self.app.root.after(1000, self.watch)
                     (self.show_sticks if self.at == 'make' else self.pulled)(found)
             self.app.events.put(show)
@@ -2279,7 +2300,7 @@ class UsbStick:
         """The stick that will be used, and what is wrong with it."""
         if self.by_hand in [s[0] for s in self.found] and self.by_hand not in [s[0] for s in found]:
             self.by_hand = None                     # it was pulled out
-        self.found, self.wrong = found, None
+        self.found, self.wrong, self.can_wipe = found, None, None
         good = [s for s in found if s[2] in ('FAT32', 'FAT')]
         one = next((s for s in found if s[0] == self.by_hand), None)
         if not one and len(found) == 1:
@@ -2288,13 +2309,16 @@ class UsbStick:
             one = good[0]
         if one:
             root, name, kind, free, size = one[:5]
-            ready = kind in ('FAT32', 'FAT')
+            old = self.old.get(root)
+            ready = kind in ('FAT32', 'FAT') and not old
             fits = 0 < size <= FORMAT_LIMIT
             self.name.configure(text='%s (%s)' % (name or 'USB stick', short(root)))
             self.state.configure(foreground=UI['ok' if ready else 'bad'], text=(
                 'Ready to use, %s free' % amount(free) if ready else
+                (old[0] + (' Format it first.' if fits else ' Take an empty one.')) if old else
                 'It has to be formatted first.' if fits else 'Too large. Take a stick of 32 GB or less.'))
             self.wrong = None if ready or not fits else one
+            self.can_wipe = one if fits else None
         elif found:
             ready = False
             self.name.configure(text='%d USB sticks are plugged in' % len(found))
@@ -2310,15 +2334,20 @@ class UsbStick:
                                                                         'read? Click Ignore.' if MAC else ''), foreground=UI['soft'])
         self.choose.configure(text='Format' if self.wrong else 'Change' if one else 'Choose', command=self.ask_format if self.wrong else self.browse,
                               style='Card.Accent.TButton' if self.wrong else 'Card.TButton')
+        if not self.can_wipe or self.wrong:                 # then "Format" is the big button, or there is nothing to format
+            self.wipe.pack_forget()
+        elif not self.wipe.winfo_manager():
+            self.wipe.pack(side='right', padx=(self.app.px(12), 0), after=self.choose)
         self.drive = (one[0] if one else self.by_hand) if ready else None
         self.main.state(['!disabled' if self.drive else 'disabled'])
 
     def ask_format(self):
         """Format the stick, after a clear yes."""
-        app, one = self.app, self.wrong
+        app, one = self.app, self.can_wipe
         if app.busy or not one or not app.ask(
-                'Format this USB stick?', 'Everything on %s (%s) will be deleted: %s. You cannot get it back.\n\n%s' % (
-                    one[1] or 'the USB stick', short(one[0]), amount(one[4]), WHY_FORMAT), 'Delete and format', careful=True):
+                'Wipe and format this stick?', 'This wipes the whole stick: %s (%s), %s. Everything on it will be deleted, and you cannot get it back.\n\n%s' % (
+                    one[1] or 'the USB stick', short(one[0]), amount(one[4]), (
+                        WHY_FORMAT if one[2] not in ('FAT32', 'FAT') else (self.old.get(one[0]) or ('', WHY_WIPE))[1])), 'Wipe and format', careful=True):
             return
         self.busy = True
         self.page('work', 'Formatting the stick', 'Leave it plugged in.')
