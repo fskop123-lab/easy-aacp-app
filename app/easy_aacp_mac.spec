@@ -13,7 +13,7 @@ python_license = next(p for p in (Path(sys.base_prefix) / 'lib' / ('python%d.%d'
 for name in ('paramiko', 'bcrypt', 'pynacl', 'cffi', 'cryptography'):
     texts += copy_metadata(name)
 
-a = Analysis([str(here / 'easy_aacp.py')], pathex=[str(here)], datas=texts + [(str(python_license), 'python')], excludes=['PIL'])
+a = Analysis([str(here / 'easy_aacp.py')], pathex=[str(here)], datas=texts + [(str(python_license), 'python-license')], excludes=['PIL'])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name='Easy-AACP', console=False, target_arch='universal2')
 app = BUNDLE(COLLECT(exe, a.binaries, a.datas, name='Easy-AACP'), name='Easy-AACP.app', icon=str(here / 'easy.ico'),
              bundle_identifier='io.github.fskop123-lab.easy-aacp', version=version, info_plist={
