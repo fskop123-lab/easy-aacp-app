@@ -695,19 +695,22 @@ def test_helpers():
         w.do(usb.write) if answer else usb.write()
         check(len(calls) == 3 + answer and 'zikson/nbt-aacp' in asked[-1][0] and asked[-1][1], 'usb link: not from valinet, asked first, %s' % answer)
     app.ask = was
-    usb.own, seen = False, []
+    usb.own, seen, seen_it = False, [], threading.Event()
 
     def slow(kind, path, log, progress, link=None):
         for part in (2, 6):
             progress(part * 10 ** 6, 6 * 10 ** 6)
-            time.sleep(0.4)
+            seen_it.wait(20)
+            seen_it.clear()
     easy.make_stick, easy.eject = slow, lambda root: False
     usb.make()
     w.wait(0.3)
     usb.write()
-    for _ in range(2):
+    for word in ('2.0 of 6.0 MB', 'Writing'):
+        w.until(lambda: word in usb.text['text'])
         w.wait(0.3)
         seen.append((usb.text['text'], usb.bar.part, usb.bar.canvas.winfo_ismapped(), usb.cable.instate(['disabled'])))
+        seen_it.set()
     w.idle()
     check('2.0 of 6.0 MB' in seen[0][0] and abs(seen[0][1] - 1 / 3) < 0.01 and seen[0][2] and seen[0][3], 'usb: how much of the download is here %s' % (seen[0],))
     check('Writing' in seen[1][0] and seen[1][1] is None and usb.at == 'out' and usb.bar.next is None and usb.copying.next is not None and usb.cable.instate(['!disabled']), 'usb: then the stick, then the bar is gone')

@@ -1499,6 +1499,16 @@ class Message:
             self.box.configure(height=max(5, lines))
 
 
+def next_picture(moving, job):
+    """The next picture of something that moves: 60 a second, fewer when this computer comes late with them. Else a slow one does
+    nothing but draw, and the rest of the window waits."""
+    now = time.monotonic()
+    late = now - getattr(moving, 'due', now)
+    wait = 0.016 + min(0.15, max(0.0, 2 * late - 0.02)) if late < 1 else 0.016        # more than a second: it stood still before
+    moving.due = now + wait
+    return moving.canvas.after(int(wait * 1000), job)
+
+
 class Bar:
     """How far it is: a line that fills up to part (0 to 1), or, when nobody can tell (start), a piece that runs along it."""
     ROUND = 1.6                             # seconds for one run
@@ -1537,7 +1547,7 @@ class Bar:
         if self.part is not None:
             self.shown += (self.part - self.shown) * 0.2        # glides there, the pieces of a download come in jumps
         self.draw()
-        self.next = self.canvas.after(16, self.run)
+        self.next = next_picture(self, self.run)
 
     def ends(self):
         """Where the lit part begins and ends, 0 to 1."""
@@ -1641,7 +1651,7 @@ class Link:
             size = min(1.0, 6 * part, 6 * (1 - part))
             self.canvas.itemconfigure(dot, image=self.beads[int(round(size * (len(self.beads) - 1)))])
             self.canvas.coords(dot, start + (end - start) * part, middle)
-        self.next = self.canvas.after(16, self.move)
+        self.next = next_picture(self, self.move)
 
     def halt(self):
         if self.next is not None:
@@ -1982,7 +1992,7 @@ class Copying:
             self.canvas.coords(bead, begin + at * (end - begin), self.px(56))
             size = min(1.0, 4 * at, 4 * (1 - at))           # small at both ends, so that nothing pops up or vanishes
             self.canvas.itemconfigure(bead, image=self.sizes[int(round(size * (len(self.sizes) - 1)))])
-        self.next = self.canvas.after(16, self.run)
+        self.next = next_picture(self, self.run)
 
     def stop(self):
         if self.next is not None:
