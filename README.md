@@ -3,9 +3,11 @@
 A free app for Windows and Mac that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
 with just a USB stick. No new screen, no special cable.
 
-### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.exe)
+### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP-windows.zip)
 
-One file, nothing to install. Windows shows a warning because the app is not signed: click *More info*, then *Run anyway*.
+Nothing to install. Right-click the zip, choose *Extract All*, then open **Easy-AACP** in the new folder. Windows says "Windows protected your
+PC" because the app is not signed: click *More info*, then *Run anyway*. If Windows names a **virus** instead, do not open the app and
+[tell me](https://github.com/fskop123-lab/easy-aacp-app/issues).
 
 ### [Download for Mac](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP-mac.zip)
 

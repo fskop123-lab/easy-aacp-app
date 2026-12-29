@@ -12,7 +12,11 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## New in this version
 
-- **Windows called beta 6 a virus. That was a false alarm:** the app is packed anew, and scanned with Microsoft Defender before it goes online.
+- **The Windows app is now a folder in a zip.** Windows took beta 6 and beta 7 for a virus. Those were one file that unpacked itself at every
+  start, which some harmful programs do too. The app itself does the same as before.
+
+## New in beta 6 and 7
+
 - **Format is always there:** next to the USB stick is a button that wipes and formats it. It asks first, and says that everything on the
   stick will be deleted.
 - **An old file on the stick?** The app sees it right away and offers to format. Before, it stopped with "Use an empty stick".
@@ -43,7 +47,8 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## Start
 
-1. Download **Easy-AACP.exe** below and open it. Windows warns because the app is not signed: More info > Run anyway.
+1. Download **Easy-AACP-windows.zip** below, right-click it, choose **Extract All**, and open **Easy-AACP** in the new folder. Windows warns
+   because the app is not signed: More info > Run anyway. If it names a virus instead, do not open it and tell me.
    **Mac:** open **Easy-AACP-mac.zip**, double-click the app and click Done. Then System Settings > Privacy & Security > Open Anyway.
 2. Under **NBT** click **Start**, plug in the USB stick, then click **Make the stick**.
 3. In the car: park outside, engine running, wait until iDrive is up, stick in. **Settings > Software update > Update software.** An error

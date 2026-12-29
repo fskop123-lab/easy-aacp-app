@@ -1,4 +1,5 @@
-# Build the one-file Windows app: app\dist\Easy-AACP.exe
+# Build the Windows app: app\dist\Easy-AACP-windows.zip, a folder with Easy-AACP.exe and what it needs next to it.
+# Not one .exe that unpacks itself at every start: Microsoft Defender took two of those for a virus (beta 6 and 7).
 # The Easy AACP downloads the official release at runtime, so there is NO payload to bundle (unlike
 # build_windows.ps1). Needs a venv with pyinstaller + paramiko:
 #   python -m venv build\installer-venv; build\installer-venv\Scripts\python -m pip install pyinstaller "paramiko>=3.4,<4"
@@ -26,12 +27,14 @@ VSVersionInfo(
     # so do the licenses of the libraries in it
     $python_license = Join-Path (& $Python -c 'import sys; print(sys.base_prefix)') 'LICENSE.txt'
     if (-not (Test-Path $python_license)) { throw 'The license of Python was not found' }
-    & $Python -m PyInstaller --noconfirm --clean --onefile --windowed --name Easy-AACP `
+    & $Python -m PyInstaller --noconfirm --clean --onedir --noupx --windowed --name Easy-AACP `
         --icon "$PSScriptRoot\easy.ico" --version-file "$PSScriptRoot\build\version.txt" `
         --add-data "$PSScriptRoot\..\LICENSE;." --add-data "$PSScriptRoot\..\NOTICE.md;." --add-data "$PSScriptRoot\..\NOTICE-nbt-aacp.md;." `
         --add-data "$python_license;python" --copy-metadata paramiko --copy-metadata bcrypt --copy-metadata pynacl --copy-metadata cffi `
         --distpath dist --workpath build --specpath build "$PSScriptRoot\easy_aacp.py"
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
-    (Get-Item dist\Easy-AACP.exe).VersionInfo | Format-List FileDescription, FileVersion
-    Get-Item dist\Easy-AACP.exe | Select-Object Name, Length
+    & $Python -c "import shutil; shutil.make_archive('dist/Easy-AACP-windows', 'zip', 'dist', 'Easy-AACP')"
+    if ($LASTEXITCODE -ne 0) { throw 'The zip could not be made' }
+    (Get-Item dist\Easy-AACP\Easy-AACP.exe).VersionInfo | Format-List FileDescription, FileVersion
+    Get-Item dist\Easy-AACP-windows.zip | Select-Object Name, Length
 } finally { Pop-Location }

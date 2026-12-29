@@ -22,7 +22,7 @@ may promise one. The app has none of the software in it: it downloads releases. 
 | `tools/old_version_stick.py` | Not part of the app: a stick for cars with a version from before 2026.12.24 |
 | `app/build_windows.ps1`, `build_mac.sh`, `easy_aacp_mac.spec`, `easy.ico` | Building the app |
 | `RELEASE_NOTES.md` | Text of the next release |
-| `.github/workflows/windows-app.yml` | Tests on Windows and two Macs, `.exe`, Mac app, draft release |
+| `.github/workflows/windows-app.yml` | Tests on Windows and two Macs, Windows app, Mac app, draft release |
 | `.github/workflows/upstream-watch.yml` | Daily look at valinet's releases |
 | `README.md` | The front page |
 | `docs/` | [Compatibility](docs/COMPATIBILITY.md), [roadmap](docs/ROADMAP.md), [updating](docs/UPDATING.md) |
@@ -80,8 +80,8 @@ python test_window.py      the real window, clicked through. On Linux: xvfb-run 
 2. Changed the window? Look at it, at 100 % and at 150 %.
 3. Changed what the app can do? Then `README.md`, `RELEASE_NOTES.md` too.
 4. Small commits that say what changes for the user. Read the whole diff once for personal data before anything goes out.
-5. A release: first scan the finished `.exe`, that very file, with Microsoft Defender switched on. 1.0-beta6 passed all tests and was
-   then called a virus on PCs. Never ask anybody to switch their virus scanner off.
+5. A release: scan the finished `Easy-AACP-windows.zip`, that very file, with Microsoft Defender switched on, and again some hours later,
+   before it goes public. 1.0-beta7 was clean at first and called a virus an hour later. Do not build one self-unpacking `.exe` again. Never ask anybody to switch their virus scanner off.
 
 ## Words
 

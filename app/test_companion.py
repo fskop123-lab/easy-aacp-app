@@ -484,7 +484,7 @@ def test_texts():
     front = (root / 'README.md').read_text(encoding='utf-8')
     table = re.findall(r'^\| (.+) \| (%s) \|$' % '|'.join(map(re.escape, easy.TESTED_WORDS.values())), front, re.M)
     check(table == [(what, easy.TESTED_WORDS[state]) for what, state in easy.TESTED], 'texts: "What is tested" is the same on the front page')
-    check('/releases/latest/download/Easy-AACP.exe' in front and '## Help' in front, 'texts: what the app and people look for is there')
+    check('/releases/latest/download/Easy-AACP-windows.zip' in front and '## Help' in front, 'texts: what the app and people look for is there')
     pages = [root / 'README.md', root / 'AGENTS.md', root / 'RELEASE_NOTES.md', *(root / 'docs').glob('*.md')]
     gone = []
     for page in pages:

@@ -35,7 +35,7 @@ Do not build the common frame before the second kind really comes. With one kind
 - Four steps, one clear next step at any time, "Does it work in my car?", what is tested, get help
 - Newest release that fits by default, older ones in a list, test versions marked, SHA-256 check, download goes on after a break
 - Says after an error what it means for the car, saves logs, back to previous version, uninstall
-- One `.exe`, nothing to unpack. Tells you when there is a newer version of the app
+- One folder, nothing to install. Tells you when there is a newer version of the app
 - A regular look at valinet's releases
 
 ## New in 1.0-beta4

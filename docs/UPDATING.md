@@ -126,8 +126,8 @@ Looked at on 25 December 2026: **none is offered yet.**
 
 1. Set `VERSION` in `app/easy_aacp.py`, update `RELEASE_NOTES.md`, and `TESTED` with the same lines in
    `README.md` (a test compares them).
-2. Push. The **windows-app** action tests, builds and starts the `.exe` on Windows.
-3. Actions > windows-app > Run workflow, with **draft** on. It makes a draft release with the `.exe`, the Python version and
+2. Push. The **windows-app** action tests, builds and starts the app on Windows.
+3. Actions > windows-app > Run workflow, with **draft** on. It makes a draft release with the Windows app, the Python version and
    `SHA256SUMS.txt`. Nobody else sees a draft.
 4. Read the draft, then **Publish**. Leave "Set as a pre-release" **off**, also for a beta: the download button of the front page
    points to the latest release, and GitHub leaves pre-releases out of that.

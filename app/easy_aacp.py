@@ -48,7 +48,7 @@ from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVE
 
 MAC = sys.platform == 'darwin'
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta7'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta8'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
 STOP_FILE = 'disable_aacp.txt'         # valinet's loader is meant to start nothing when a stick has it: not one to install with

@@ -38,7 +38,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install paramiko and PyInstaller
-        run: python -m pip install --quiet pyinstaller "paramiko>=3.4,<4"
+        run: python -m pip install --quiet pyinstaller==6.22.3 "paramiko>=3.4,<4"
 
       - name: Tests (no car)
         shell: bash
@@ -77,15 +77,16 @@ jobs:
           print('LIST', [r['tag_name'] for r in easy.list_releases()][:6])
           EOF
 
-      - name: Build the Windows .exe
+      - name: Build the Windows app
         shell: pwsh
         run: ./app/build_windows.ps1 -Python (Get-Command python).Source
 
-      # the finished .exe, as somebody gets it: does it start, and what does it look like on Windows?
+      # the finished app, out of its zip as somebody gets it: does it start, and what does it look like on Windows?
       - name: Start the .exe
         shell: pwsh
         run: |
-          $app = Start-Process app/dist/Easy-AACP.exe -PassThru
+          Expand-Archive app/dist/Easy-AACP-windows.zip out
+          $app = Start-Process out/Easy-AACP/Easy-AACP.exe -PassThru
           $log = "$env:LOCALAPPDATA\easy-aacp\session.log"
           foreach ($i in 1..60) { Start-Sleep 1; if ((Test-Path $log) -and (Get-Process Easy-AACP -EA 0 | Where-Object MainWindowTitle)) { break } }
           Start-Sleep 3
@@ -108,11 +109,11 @@ jobs:
           path: on-windows.png
           if-no-files-found: ignore
 
-      # archive: false: the .exe itself, not a zip around it. For testing; people get it from the release page
-      - name: Upload the Windows .exe
+      # archive: false: the zip itself, not another zip around it. For testing; people get it from the release page
+      - name: Upload the Windows app
         uses: actions/upload-artifact@v7
         with:
-          path: app/dist/Easy-AACP.exe
+          path: app/dist/Easy-AACP-windows.zip
           archive: false
           if-no-files-found: error
 
@@ -267,14 +268,14 @@ jobs:
             gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$2"
             echo "${digest#sha256:}  $2" | sha256sum -c
           }
-          get '^Easy-AACP.exe$' out/Easy-AACP.exe
+          get '^Easy-AACP-windows.zip$' out/Easy-AACP-windows.zip
           get '^Easy-AACP-mac.zip$' out/Easy-AACP-mac.zip
           get '^Easy-AACP-python-' python/outer.zip
           unzip -q python/outer.zip Easy-AACP-python.zip -d out
-          head -c 2 out/Easy-AACP.exe | grep -q MZ
+          unzip -l out/Easy-AACP-windows.zip | grep -q 'Easy-AACP/Easy-AACP.exe$'
           unzip -l out/Easy-AACP-mac.zip | grep -q 'Easy-AACP.app/Contents/MacOS/Easy-AACP$'
           unzip -l out/Easy-AACP-python.zip | grep -q 'Easy-AACP-python/stick.py$'
-          (cd out && sha256sum Easy-AACP.exe Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd out && sha256sum Easy-AACP-windows.zip Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # not marked as a pre-release, though it is a beta: GitHub leaves those out of releases/latest, where the
           # download buttons of the front page point
           # start this from main: GitHub refuses a release of a commit with other workflow files than main has
