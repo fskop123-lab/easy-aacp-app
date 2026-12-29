@@ -13,7 +13,10 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 ## New in this version
 
 - **The Windows app is now a folder in a zip.** Windows took beta 6 and beta 7 for a virus. Those were one file that unpacked itself at every
-  start, which some harmful programs do too. The app itself does the same as before.
+  start, which some harmful programs do too.
+- **Ready for valinet's next versions:** his newest test versions (2026.12.29.203 and .204) can go on a stick with "Use my own link".
+- **The cable says that it is old:** with an ENET cable the app installs nothing newer than 2026.12.14.48. It now tells you that before it
+  installs, and that a USB stick gets the newest version.
 
 ## New in beta 6 and 7
 

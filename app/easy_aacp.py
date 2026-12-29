@@ -59,6 +59,7 @@ TAGGED = 'https://api.github.com/repos/valinet/nbt-aacp/releases/tags/'
 # The newest release our nbt_aa_installer.py can install. From 2026.12.24.150 on a release is staged and put in place by a
 # boot service, and brings files for /var/opt/sys: this installer refuses those, half way. Raise it with that file.
 NEWEST = (2026, 12, 14, 48)
+STICK_SINCE = (2026, 12, 24)            # a car with a version from before that may not take an update from a stick
 OLDEST = (2026, 12, 8)                 # releases before that are packed another way: use_release() refuses them
 DOWNLOADS = 'https://github.com/valinet/nbt-aacp/releases/download/'
 OFFICIAL = 'valinet/nbt-aacp'            # a pasted link to anything else is asked about first
@@ -334,6 +335,15 @@ def use_release(folder):
     return manifest.get('version', Path(folder).name)
 
 
+def looked_at_before(folder):
+    """True when another version of this app downloaded this release and did not know how it makes sticks. This one may."""
+    try:
+        made = (Path(folder) / STICK_MARK).read_text().strip()
+    except OSError:
+        return False
+    return made not in usb_stick.STICK_CODES + ('none',) and not made.endswith(' ' + VERSION)
+
+
 def newer_installer(folder):
     """True when this release came with an installer this app has never seen."""
     try:
@@ -383,7 +393,7 @@ def unpack(data, folder):
     safe_manifest(part / 'payload' / 'manifest.json')
     (part / ZIP_MARK).write_text(hashlib.sha256(data).hexdigest() + '\n')
     (part / INSTALLER_MARK).write_text(mark + '\n')
-    (part / STICK_MARK).write_text(stick + '\n')
+    (part / STICK_MARK).write_text((stick if stick in usb_stick.STICK_CODES + ('none',) else '%s %s' % (stick, VERSION)) + '\n')
     shutil.rmtree(folder, ignore_errors=True)
     os.replace(part, folder)
 
@@ -405,12 +415,12 @@ def get_latest(log, progress=None, cache=None, fetch=fetch):
         raise InstallError('%s. No version has been downloaded yet: do step 1 once at home.' % why(exc))
     newest = str(release.get('tag_name', ''))
     if re.fullmatch(r'v\d[0-9A-Za-z.\-]+', newest) and not fits(newest):
-        log('%s is out, but this app cannot install it yet. Using the newest one it can.' % newest)
+        log('%s is out, but this app installs that only with a USB stick. With the cable: the newest one it can.' % newest)
         fitting = list_releases(fetch)
         if not fitting:
             raise InstallError('The newest version needs a newer Easy AACP. Get that first.')
         folder, version, _ = get_release(recommended(fitting), log, progress, cache, fetch)
-        return folder, version, 'the newest one this app can install'
+        return folder, version, 'old, the cable gets nothing newer. A USB stick does'
     return get_release(release, log, progress, cache, fetch)
 
 
@@ -454,7 +464,7 @@ def stick_ready(folder):
     place for every file. The one of usb_stick.NBT_TAG was looked at by a person."""
     folder = Path(folder)
     try:
-        if folder.name != usb_stick.NBT_TAG and (folder / STICK_MARK).read_text().strip() != usb_stick.STICK_CODE:
+        if folder.name != usb_stick.NBT_TAG and (folder / STICK_MARK).read_text().strip() not in usb_stick.STICK_CODES:
             return False
         manifest = json.loads((folder / 'payload' / 'manifest.json').read_text(encoding='utf-8'))
         if manifest.get('layout') != 'slots':
@@ -551,7 +561,7 @@ def can_stick(folder):
         raise InstallError('This version cannot be installed with a stick. That needs one that is made for it: valinet\'s from '
                            '2026.12.24 on, or one of another maker that is based on it.')
     made = (folder / STICK_MARK).read_text().strip()
-    if made not in (usb_stick.STICK_CODE, 'none'):      # none: a test build that comes without an installer
+    if made not in usb_stick.STICK_CODES + ('none',):      # none: a test build that comes without an installer
         raise InstallError('This version makes its stick in a way this app does not know yet. Get a newer Easy AACP, or use the '
                            'installer of that project.')
 
@@ -614,7 +624,7 @@ def get_release(release, log, progress=None, cache=None, fetch=fetch, linked=Non
     downloads = 'https://github.com/%s/releases/download/' % linked if linked else DOWNLOADS
     asset = next((a for a in release.get('assets', [])
                   if re.fullmatch(PACKAGE if linked else r'.*-python\.zip', str(a.get('name', '')))), None)
-    if (folder / 'payload' / 'manifest.json').is_file() and (folder / INSTALLER_MARK).is_file():
+    if (folder / 'payload' / 'manifest.json').is_file() and (folder / INSTALLER_MARK).is_file() and not looked_at_before(folder):
         now = str(asset.get('digest') or '').split(':')[-1].lower() if linked and asset else ''
         if now and not ((folder / ZIP_MARK).is_file() and (folder / ZIP_MARK).read_text().strip() == now):
             log('The file behind this link is another one than last time: downloading it again')
@@ -2552,10 +2562,10 @@ def make_stick(kind, path, log, fetch=fetch, cache=None, progress=None, link=Non
 
 
 class App:
-    STEPS = [('Download', 'Get newest version'), ('Connect', 'Find my car'),
+    STEPS = [('Download', 'Get version'), ('Connect', 'Find my car'),
              ('Install', 'Install / Update'), ('Restart', 'Restart iDrive')]
     # the large line: before a step, while it runs, after it, when it went wrong
-    BEFORE = ['Get the newest version', 'Connect to your car', 'Ready to install', 'Restart iDrive']
+    BEFORE = ['Get a version first', 'Connect to your car', 'Ready to install', 'Restart iDrive']
     TITLES = [('Downloading', 'Downloaded', 'Download failed'), ('Connecting', 'Connected', 'Not connected'),
               ('Installing', 'Installed', 'Install failed'), ('Restarting', 'Ready to use', 'Restart not confirmed')]
 
@@ -2596,7 +2606,7 @@ class App:
             row=0, column=0, sticky='w', padx=px(10))
         self.usb = ttk.Button(side, text='Back to the USB stick', style='TButton', command=self.show_home)
         self.usb.grid(row=1, column=0, sticky='ew', padx=px(10), pady=(px(8), px(8)))
-        ttk.Label(side, text='With an ENET cable: for those who need more than the stick', style='Mute.TLabel').grid(row=2, column=0, sticky='w',
+        ttk.Label(side, text='With an ENET cable: older versions only', style='Mute.TLabel').grid(row=2, column=0, sticky='w',
                                                                                     padx=px(10), pady=(0, px(2)))
         self.marks = self.draw_marks()
         self.buttons, self.status, self.rows, self.full = [], [], [], [''] * 4
@@ -2701,7 +2711,7 @@ class App:
         self.copy = ttk.Button(foot, text='Copy details', style='Page.TButton', command=self.copy_details)
         self.set_status(0, 'Needs internet. You can do this at home.')
         self.set_status(1, 'ENET cable in, ignition on. Type the password, then click.')
-        self.set_status(2, 'Newest version, or choose another one here.')
+        self.set_status(2, 'You can choose another version here.')
         self.set_status(3, 'After an install, or any time you want.')
         have, damaged = downloaded(), None
         if have:
@@ -2992,7 +3002,7 @@ class App:
                 if self.release:
                     use_release(self.release[0])        # back to the one before
                 self.refresh()
-                self.show_state('Version not usable', 'bad', '%s. Use "Get newest version".' % exc)
+                self.show_state('Version not usable', 'bad', '%s. Use "Get version".' % exc)
 
     def picked_version(self, result):
         self.release, self.picked, self.failed = result[:2], True, None
@@ -3437,7 +3447,7 @@ class App:
             result = get_tagged(again, self.log, self.receiving) if again else get_latest(self.log, self.receiving)
             self.app_out = newer_app()
             return result
-        self.set_status(0, 'Getting %s again ...' % again.lstrip('v') if again else 'Looking for the newest version ...')
+        self.set_status(0, 'Getting %s again ...' % again.lstrip('v') if again else 'Looking for the version ...')
         self.work(0, job, done)
 
     def do_connect(self):
@@ -3486,7 +3496,10 @@ class App:
         car, version = self.car, self.release[1]
         again, new = version in car['versions'].values(), newer_installer(self.release[0])
         waiting = car['versions'].get(car['selected']) if car['running'] not in (None, car['selected']) else None
+        old = version_key(version) < STICK_SINCE
         if not self.ask('Install %s%s?' % (version, ' again' if again else ''),
+                        ('This is an old version, the cable gets nothing newer. After it, a USB stick may not be able to update '
+                         'this car. Better: cancel, and use a USB stick. That gets the newest version.\n\n' if old else '') +
                         '- Battery charged, ignition on.\n'
                         '- This is an original NBT (the map name has NEXT in it).\n'
                         '- You accept that this is experimental and at your own risk.' + (
@@ -3494,7 +3507,7 @@ class App:
                             if waiting and waiting != version else '') + (
                             '\n\nThis version is newer than this app, which may not install it right. Safer: cancel and '
                             'get a newer Easy AACP, or use valinet\'s own installer.' if new else ''),
-                        'Install anyway' if new else 'Install', careful=new):
+                        'Install anyway' if new else 'Install the old version' if old else 'Install', careful=new or old):
             return
         total = len(engine.load_manifest()['files'])
         count, stages = [0], Stages()

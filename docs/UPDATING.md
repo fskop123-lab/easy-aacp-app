@@ -1,13 +1,13 @@
 # Taking over a new release of valinet
 
-The app needs no update for most of valinet's releases. On **Get newest version** it asks GitHub and takes the newest release
+The app needs no update for most of valinet's releases. For a USB stick, and on **Get version** with the cable, it asks GitHub and takes the newest release
 it can install. Work is only needed when valinet's **installer** changed, because this app installs with its own copy of it
 (`app/nbt_aa_installer.py`), never with one it downloaded.
 
 ## How you notice
 
 - The **upstream-watch** action looks every day, and when you start it by hand (Actions > upstream-watch > Run workflow). It
-  opens one issue when the cable part cannot install the newest release, and one when the USB stick part cannot use it. Each only
+  opens one issue when the cable part cannot install the newest normal release (test versions do not count), and one when the USB stick part cannot use it. Each only
   once, until somebody did something about it. GitHub turns scheduled actions off after 60 days without a change in the repository.
 - Or by hand: `python app/check_upstream.py`
 
@@ -48,7 +48,7 @@ It takes valinet's newest **normal** release by itself, not his test versions. N
 before somebody puts it in a car: the app trusts valinet's own testing there. It checks that
 
 - the download fits its SHA-256,
-- the installer in it makes sticks exactly like our copy, `app/nbt_aa_installer_150.py`: `STICK_CODE` in `usb_stick.py` is the hash of
+- the installer in it makes sticks exactly like our copy, `app/nbt_aa_installer_150.py`: `STICK_CODES` in `usb_stick.py` are hashes of
   the functions and paths that decide what lands in the car (`STICK_PARTS`). The app only reads that installer, it never runs it,
 - there is a known place for every file of the release.
 
@@ -56,6 +56,8 @@ Otherwise it takes the release before, at the end `NBT_TAG` in `usb_stick.py`, t
 part stays at ..." is there?** Then:
 
 1. Read what changed in those functions, and why.
+   Only written in another way? `python tools/same_stick.py <tag>` makes the update file with his installer and with ours and
+   compares every byte. The same for each release that has it: add the code it prints to `STICK_CODES`, and step 2 is not needed.
 2. Copy his new installer over ours unchanged, under a new name, and change the import, `STICK_CODE`, `NBT_TAG` and `STICK_PARTS` when
    there are new functions. `test_companion.py` has the SHA-256 of the file and checks `STICK_CODE`.
 3. Run all tests, make a stick, try it in a real car, publish.
@@ -86,7 +88,8 @@ State 25 December 2026: the app stops at **2026.12.14.48**. From .150 on:
   replaces a file that some SSH unlocks need (port 31).
 
 The app's NBT stick uses the newest normal release, at least **2026.12.25.154** (`NBT_TAG` in `usb_stick.py`). Up to the test version
-2026.12.27.174 the part of the installer that writes sticks is the same as in .150. A stick made with
+2026.12.29.199 the part of the installer that writes sticks is the same as in .150. In .203 and .204 it is written in another way, and
+makes the same file to the byte (compared on 29 December 2026, on a PC). A stick made with
 the button of the app was not tried in a car yet. One made with `tools/old_version_stick.py` put .154 into a 2013 F10 that had
 2026.12.13.40, on 28 December 2026. For cars with a version from before 2026.12.24 see
 [discussion 426](https://github.com/valinet/nbt-aacp/discussions/426).

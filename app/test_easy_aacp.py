@@ -456,7 +456,7 @@ def test_too_new():
         return github(new if url == easy.LATEST else fit, data[fit])(url, progress)
     said = []
     _, version, note = easy.get_latest(said.append, cache=cache, fetch=fetch)
-    check(version == fit[1:] and 'this app can install' in note and new in said[0], 'too new: the newest that fits instead, and said')
+    check(version == fit[1:] and 'A USB stick does' in note and new in said[0], 'too new: the newest that fits instead, and said')
     check(not [u for u in asked if new in u], 'too new: not downloaded')
     easy.unpack(data[new], cache / new)
     check([p.name for p in easy.downloaded(cache)] == [fit] and easy.get_latest(quiet, cache=cache, fetch=offline)[1] == fit[1:],

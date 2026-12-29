@@ -1,7 +1,7 @@
 """Installing with a USB stick instead of the cable. This only writes files to a stick; the car does the rest.
 
 NBT: valinet's own function (nbt_aa_installer_150.py, his file of 2026.12.24.150, unchanged) writes UPD12345.BIN with his newest
-release, as long as the installer in it makes sticks exactly like that file does (stick_code). In the car
+release, as long as the installer in it makes sticks exactly like that file does (stick_code, STICK_CODES). In the car
 Settings > Software update puts it on the head unit, and at the next start valinet's loader moves it into the slot that is not
 in use. Always without "SRM", his experimental way around the coding: that one has no proven way back.
 
@@ -23,6 +23,10 @@ STICK_PARTS = ('RT_DIR', 'PLUGIN_DIR', 'UPDATE_DIR', 'SRM_DIR', 'SRM_CFG', 'SRM_
                'SWIP_PREFIX', 'SWIP_IDENT', 'SWIP_LINK_TARGET', 'SWIP_MTIME', 'load_manifest', '_swip_regular', '_entry_target',
                'staged_entries', 'bootstrap_entries', 'build_swip_update', 'write_usb_update')
 STICK_CODE = 'e533c928512822ca86a1e2e62eb81c7b25e265f392029a6b83e8e3d8af929209'     # of nbt_aa_installer_150.py
+# Written in another way, but the stick is the same to the byte. tools/same_stick.py compares that, before one is added here.
+STICK_CODES = (STICK_CODE,
+               '454c9a716a9176bb27c74e82d805c5aa6af591e760c77d29f47ea823954414b9')     # 2026.12.29.203 and .204
+FOLDED = {'_swip_regular', '_entry_target'}      # since .203 these two are inside build_swip_update
 MARGIN = 5 * 1024 * 1024
 
 
@@ -38,9 +42,9 @@ def stick_code(source):
                 found[name] = found.get(name, '') + ast.get_source_segment(text, node) + '\n'
     except (SyntaxError, ValueError, RecursionError):
         return 'unknown'
-    if any(name not in found for name in STICK_PARTS):
+    if {name for name in STICK_PARTS if name not in found} not in (set(), FOLDED):
         return 'unknown'
-    return hashlib.sha256(''.join(found[name] for name in STICK_PARTS).encode('utf-8')).hexdigest()
+    return hashlib.sha256(''.join(found.get(name, '') for name in STICK_PARTS).encode('utf-8')).hexdigest()
 
 
 def fits_stick(manifest):

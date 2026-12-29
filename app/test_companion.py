@@ -125,14 +125,17 @@ def test_upstream():
                         content = json.dumps(told)
                     new.writestr(name, content)
             data = out.getvalue()
+        before = made_up_release(None, 'v2026.12.13.1-aaaa', BOOT_OLD)
         page = [{'tag_name': t, 'prerelease': prerelease and t == tag, 'published_at': '2026-12-24T00:00:00Z',
                  'assets': [{'name': 'NBT-%s-python.zip' % t}]} for t in (tag, 'v2026.12.13.1-aaaa')]
-        return lambda url, *a: json.dumps(page).encode() if url == easy.RELEASES else data
+        return lambda url, *a: json.dumps(page).encode() if url == easy.RELEASES else data if tag in url else before
     title, report = check_upstream.look(valinet('v2026.12.14.48-bbbb'))
     check(title is None and 'Nothing to do' in report, 'upstream: a release the app can install')
     title, report = check_upstream.look(valinet('v2027.1.5.1-cccc', script=b'new'))
     check('stops at 2026.12.14.48' in title and 'v2027.1.5.1' in report and '**new**' in report and 'v2026.12.13.1' in report, 'upstream: a new installer needs a look')
     check(check_upstream.look(valinet('v2027.1.6.1-cccc', script=b'newer'))[0] == title, 'upstream: the next release makes no second issue')
+    title, report = check_upstream.look(valinet('v2027.1.5.1-cccc', script=b'new', prerelease=True))
+    check(title is None and 'v2027.1.5.1' not in report and 'v2026.12.13.1' in report, 'upstream: a test version is no reason for an issue')
     title, report = check_upstream.look(valinet('v2027.1.5.1-cccc'))
     check(title and 'raising `NEWEST`' in report, 'upstream: only the number has to be raised')
     title, report = check_upstream.look(valinet('v2026.12.14.48-bbbb', extra='/var/opt/sys/srm.cfg'))
@@ -171,10 +174,13 @@ def test_stick_release():
     check(usb.stick_code(ours) == usb.STICK_CODE, 'stick release: STICK_CODE is of our copy %s' % usb.stick_code(ours))
     check(usb.stick_code(ours.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')) == usb.STICK_CODE
           and usb.stick_code(ours + b'\nNEW_TEXT = 1\n') == usb.STICK_CODE, 'stick release: other parts of the installer may change')
+    folded = ours.replace(b'def _swip_regular(', b'def _other(').replace(b'def _entry_target(', b'def _other_2(')
+    check(usb.stick_code(folded) not in ('unknown',) + usb.STICK_CODES and usb.stick_code(ours.replace(b'def _entry_target(', b'def _other(')) == 'unknown'
+          and usb.STICK_CODE == usb.STICK_CODES[0] and len(set(usb.STICK_CODES)) == len(usb.STICK_CODES), 'stick release: without its two small helpers it has a code of its own')
     changed = [ours.replace(old, new) for old, new in (
         (b"'423/114'", b"'423/115'"), (b"b'uninstall\\n'", b"b'remove\\n'"), (b"rel = 'rt/'", b"rel = 'run/'"), (b"'UPD12345.BIN'", b"'UPD1.BIN'"))]
     changed += [ours + b"\nRT_DIR = '/tmp'\n", ours + b'\ndef staged_entries(*a):\n    return []\n', b'def (', b'', b'\xff', b'\0']
-    check(all(c != ours and usb.stick_code(c) != usb.STICK_CODE for c in changed), 'stick release: any change of what lands in the car is seen')
+    check(all(c != ours and usb.stick_code(c) not in usb.STICK_CODES for c in changed), 'stick release: any change of what lands in the car is seen')
 
     good = lambda tag, script=ours: made_up_release(None, tag, BOOT_OLD, script)
     old, first, second, third = usb.NBT_TAG, 'v2026.12.28.180-aaaa', 'v2026.12.29.190-bbbb', 'v2026.12.30.200-cccc'
@@ -197,6 +203,12 @@ def test_stick_release():
     page = releases_page((third, good(third, changed[0]), False), (second, good(second), False), (old, good(old), False))
     check(pick(page, cache) == second and page.asked == [third, second] and any(third in s and 'does not know yet' in s for s in said), 'stick release: made another way, the one before')
     check(pick(page, cache) == second and page.asked == [third, second], 'stick release: and not downloaded again')
+    mark, codes = cache / third / easy.STICK_MARK, usb.STICK_CODES
+    mark.write_text('unknown\n')            # as an older version of this app left it
+    usb.STICK_CODES = codes + (usb.stick_code(changed[0]),)
+    check(pick(page, cache) == third and page.asked == [third, second, third], 'stick release: a newer app looks at it again, and knows it')
+    check(pick(page, cache) == third and page.asked == [third, second, third], 'stick release: once')
+    usb.STICK_CODES = codes
     page = releases_page(*[(t, good(t, changed[0]), False) for t in (third, second, first)], (old, good(old, b'x'), False))
     check(pick(page, new()) == old, 'stick release: none fits, the one a person looked at')
     for what, change in (('packed another way', lambda told: told.update(layout='other')),

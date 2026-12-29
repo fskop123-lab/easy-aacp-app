@@ -4,7 +4,7 @@
     python app/check_upstream.py            the answer, in words
     python app/check_upstream.py --github   also the files a GitHub workflow reads (upstream-watch.yml)
 
-The app looks for releases by itself each time somebody clicks "Get newest version", so a new release that comes with an
+The app looks for releases by itself each time somebody clicks "Get version", so a new release that comes with an
 nbt_aa_installer.py it knows needs nothing at all. Work is only needed when that file changed: docs/UPDATING.md.
 The cable part and the USB stick part are looked at on their own: look() and look_usb(). A title stays the same until
 somebody did something about it, so that a check every day opens one issue and not one for each release.
@@ -41,9 +41,10 @@ def look(fetch=ask):
     """(title or None when nothing is to be done, the report as Markdown)"""
     releases = [r for r in easy.ask_github(easy.RELEASES, fetch) if isinstance(r, dict) and not r.get('draft')
                 and easy.version_key(str(r.get('tag_name', '')))]
-    newest = max(releases, key=lambda r: easy.version_key(r['tag_name']))
+    # his test versions come several a day, and nobody gets them by himself: only the normal ones count
+    newest = max([r for r in releases if not r.get('prerelease')] or releases, key=lambda r: easy.version_key(r['tag_name']))
     tag, usable, stop = newest['tag_name'], easy.list_releases(fetch), '.'.join(map(str, easy.NEWEST))
-    lines = ['Newest release of valinet: **%s**%s, %s' % (tag, ' (marked as a test version)' if newest.get('prerelease') else '',
+    lines = ['Newest normal release of valinet: **%s**%s, %s' % (tag, ' (only a test version, there is no normal one)' if newest.get('prerelease') else '',
                                                           str(newest.get('published_at', ''))[:10]),
              'The app installs: **%s**' % (easy.recommended(usable)['tag_name'] if usable else 'none')]
     package = next((a for a in newest.get('assets', []) if str(a.get('name', '')).endswith('-python.zip')), None)

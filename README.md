@@ -145,6 +145,7 @@ or newer, which is still a test version.
 No. The app needs internet only while it makes the stick. It has no server and downloads directly from GitHub.
 
 Have an ENET cable anyway? Click **Use an ENET cable instead**. That needs SSH unlocked, and installs only up to version 2026.12.14.48.
+That is an old one, and after it a USB stick may not be able to update the car. Better take the USB stick.
 </details>
 
 <details>

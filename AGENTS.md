@@ -19,6 +19,7 @@ may promise one. The app has none of the software in it: it downloads releases. 
 | `app/nbt_ssh_unlock.py` | The one-time SSH step, for "Unlock SSH (first time)" |
 | `app/check_upstream.py` | For the owner: is there a release of valinet the app cannot use |
 | `app/test_*.py` | Tests, all without a car |
+| `tools/same_stick.py` | Not part of the app: does a new installer of valinet's make the same stick as our copy |
 | `tools/old_version_stick.py` | Not part of the app: a stick for cars with a version from before 2026.12.24 |
 | `app/build_windows.ps1`, `build_mac.sh`, `easy_aacp_mac.spec`, `easy.ico` | Building the app |
 | `RELEASE_NOTES.md` | Text of the next release |

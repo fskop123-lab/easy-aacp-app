@@ -133,7 +133,8 @@ def test_order():
     w.connect()
     check(w.title == 'Connected' and w.lit() == [3], 'connected: then step 3')
     w.step(3)
-    check(w.title == 'Installed' and w.lit() == [4] and w.asked[-1][2] == 'Install', 'installed: then step 4')
+    check(w.title == 'Installed' and w.lit() == [4], 'installed: then step 4')
+    check(w.asked[-1][2:] == ('Install the old version', True) and 'use a USB stick' in w.asked[-1][1], 'install: with the cable it says that this is an old version')
     w.step(4)
     check(w.title == 'Ready to use' and w.lit() == [], 'restarted: nothing left to do')
 
@@ -173,7 +174,7 @@ def test_any_order():
     w = Window(here=(), connected=False)
     app = w.app
     check(all(str(b['state']) == 'normal' for b in app.buttons + app.extras), 'any order: every button is on')
-    for name, action, title in (('install', app.do_install, 'Get the newest version'), ('options', app.do_options, 'Connect to your car'),
+    for name, action, title in (('install', app.do_install, 'Get a version first'), ('options', app.do_options, 'Connect to your car'),
                                 ('back', app.do_back, 'Connect to your car'), ('logs', app.do_logs, 'Connect to your car'),
                                 ('uninstall', app.do_uninstall, 'Connect to your car')):
         action()
