@@ -703,7 +703,7 @@ def test_helpers():
     w.idle()
     check('2.0 of 6.0 MB' in seen[0][0] and abs(seen[0][1] - 1 / 3) < 0.01 and seen[0][2] and seen[0][3], 'usb: how much of the download is here %s' % (seen[0],))
     check('Writing' in seen[1][0] and seen[1][1] is None and usb.at == 'out' and usb.bar.next is None and usb.copying.next is not None and usb.cable.instate(['!disabled']), 'usb: then the stick, then the bar is gone')
-    check(any('Eject it in Windows first' in text for text in words(usb.body)), 'usb: Windows did not let it go, says so')
+    check(any(easy.NOT_OUT in text for text in words(usb.body)), 'usb: Windows did not let it go, says so')
     usb.cable.event_generate('<Enter>')
     check(str(usb.cable['cursor']) == 'hand2', 'buttons: a hand over them')
     easy.make_stick = made

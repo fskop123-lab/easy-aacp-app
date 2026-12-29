@@ -1,4 +1,4 @@
-# Build the unofficial Easy AACP (app/easy_aacp.py) as a Windows .exe and a cross-platform Python zip,
+# Build the unofficial Easy AACP (app/easy_aacp.py) as a Windows .exe, a Mac app and a cross-platform Python zip,
 # and upload them as artifacts you can download from the run. Pure Python (PyInstaller + paramiko): no QNX toolchain
 # and no secrets, so it needs nothing set up. It does NOT build the car software: the Easy AACP
 # downloads valinet's official release itself at runtime.
@@ -41,6 +41,7 @@ jobs:
           python app/test_easy_aacp.py
           python app/test_nbt_ssh_unlock.py
           python app/test_companion.py
+          python app/test_mac_stick.py
 
       - name: Tests of the window (no car)
         shell: bash
@@ -116,8 +117,8 @@ jobs:
           name="Easy-AACP-python"
           mkdir -p "release/$name"
           cp app/easy_aacp.py app/cars.py app/easy.ico app/nbt_aa_installer.py \
-             app/nbt_aa_installer_150.py app/usb_stick.py \
-             app/nbt_ssh_unlock.py app/requirements.txt README.md LICENSE LICENSE-GPL-3.0.txt NOTICE.md NOTICE-nbt-aacp.md "release/$name/"
+             app/nbt_aa_installer_150.py app/usb_stick.py app/mac_stick.py app/stick.py \
+             app/nbt_ssh_unlock.py app/requirements.txt docs/AI-AGENTS.md README.md LICENSE LICENSE-GPL-3.0.txt NOTICE.md NOTICE-nbt-aacp.md "release/$name/"
           (cd release && python -m zipfile -c "$name.zip" "$name")
 
       - name: Upload the Python version
@@ -127,9 +128,76 @@ jobs:
           path: release/Easy-AACP-python.zip
           if-no-files-found: error
 
+  mac:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-26, macos-15-intel]      # an Apple chip, and an Intel one
+    steps:
+      - uses: actions/checkout@v6
+
+      # what an agent finds on a Mac: Apple's own Python, nothing installed
+      - name: The command line with the Python of the Mac
+        run: |
+          /usr/bin/python3 --version
+          /usr/bin/python3 app/stick.py list
+          /usr/bin/python3 -c "import sys; sys.path.insert(0, 'app'); import easy_aacp as e; print('GITHUB', e.newer_app() or 'no newer app', len(e.fetch(e.LATEST)))"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Tests (no car), and a real disk image
+        run: |
+          python -m pip install --quiet --only-binary=:all: -r app/requirements.txt
+          python app/test_mac_stick.py
+          python app/test_easy_aacp.py
+          python app/test_nbt_ssh_unlock.py
+          python app/test_companion.py
+
+      - name: Tests of the window (no car)
+        timeout-minutes: 15
+        run: python app/test_window.py
+
+      - name: Build the Mac app
+        run: PYTHON=python3.13 sh app/build_mac.sh
+
+      # as somebody gets it: out of the zip, and without the Python of this machine, whose certificates would hide missing ones
+      - name: Start the app
+        run: |
+          mkdir out && ditto -x -k app/dist/Easy-AACP-mac.zip out
+          sudo mv /Library/Frameworks/Python.framework /Library/Frameworks/Python.away
+          log="$HOME/.cache/easy-aacp/session.log"; rm -f "$log"
+          open out/Easy-AACP.app
+          for i in $(seq 60); do sleep 1; [ -f "$log" ] && break; done
+          sleep 6
+          screencapture -x "on-${{ matrix.on }}.png" || true
+          cat "$log"
+          pgrep -fl Easy-AACP
+          pkill -f Easy-AACP
+          sudo mv /Library/Frameworks/Python.away /Library/Frameworks/Python.framework
+
+      - name: Upload the picture
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: on-${{ matrix.on }}-${{ github.run_number }}
+          path: on-*.png
+          if-no-files-found: ignore
+
+      - name: Upload the Mac app
+        if: matrix.on == 'macos-26'
+        uses: actions/upload-artifact@v7
+        with:
+          path: app/dist/Easy-AACP-mac.zip
+          archive: false
+          if-no-files-found: error
+
   draft-release:
     if: github.event_name == 'workflow_dispatch' && inputs.draft
-    needs: build
+    needs: [build, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -150,8 +218,8 @@ jobs:
           test -n "$version"
           mkdir out
           # -type f: each one is in a folder with the name of its artifact, so there is a folder Easy-AACP.exe too
-          find built -type f \( -name Easy-AACP.exe -o -name Easy-AACP-python.zip \) -exec cp -v {} out/ \;
-          (cd out && sha256sum Easy-AACP.exe Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          find built -type f \( -name Easy-AACP.exe -o -name Easy-AACP-mac.zip -o -name Easy-AACP-python.zip \) -exec cp -v {} out/ \;
+          (cd out && sha256sum Easy-AACP.exe Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # not marked as a pre-release, though it is a beta: GitHub leaves those out of releases/latest, where the
           # download button of the front page points
           gh release create "v$version" out/* --draft --latest --target "$GITHUB_SHA" \

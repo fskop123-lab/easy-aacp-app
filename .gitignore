@@ -28,6 +28,7 @@ venv/
 /app/dist/
 /app/build/
 *.spec
+!/app/easy_aacp_mac.spec
 
 # OS and editor
 .DS_Store

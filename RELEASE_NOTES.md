@@ -1,4 +1,4 @@
-**Apple CarPlay and Android Auto on the BMW NBT screen (iDrive 4), with a USB stick.** An unofficial, free Windows app. It downloads the
+**Apple CarPlay and Android Auto on the BMW NBT screen (iDrive 4), with a USB stick.** An unofficial, free app for Windows and Mac. It downloads the
 software of [valinet](https://github.com/valinet/nbt-aacp). The software in the car is the work of valinet and contributors.
 
 ## Beta: read this first
@@ -12,6 +12,13 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## New in this version
 
+- **For Mac too:** download **Easy-AACP-mac.zip**. It finds, formats and ejects the USB stick like on Windows. It works on Macs with an Apple
+  chip and with an Intel one. Tested on GitHub's Macs, but nobody has used a stick from it in a car yet.
+- **For AI agents:** an agent such as Claude Code can now make the stick with one command, see
+  [the page for agents](https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md). It has to ask you before it formats anything.
+
+## New in beta 4
+
 - **New screens:** choose your car's screen, make the stick, read what to do in the car. The app finds the USB stick by itself,
   formats it if you say yes, and ejects it at the end. The cable is now behind a small button.
 - **Use my own link** puts another version on the stick, also a test build. Without one you get valinet's newest normal release. Is
@@ -23,13 +30,14 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## You need
 
-- A Windows PC with internet, only while the app makes the stick. No Python, no account
+- A Windows PC or a Mac with internet, only while the app makes the stick. No Python, no account
 - An empty **USB stick**, 32 GB or less
 - A USB cable for your phone that carries data
 
 ## Start
 
 1. Download **Easy-AACP.exe** below and open it. Windows warns because the app is not signed: More info > Run anyway.
+   **Mac:** open **Easy-AACP-mac.zip**, double-click the app and click Done. Then System Settings > Privacy & Security > Open Anyway.
 2. Under **NBT** click **Start**, plug in the USB stick, then click **Make the stick**.
 3. In the car: park outside, engine running, wait until iDrive is up, stick in. **Settings > Software update > Update software.** An error
    comes up ("Operation currently not available"). That is normal. Wait 60 seconds, take the stick out, close the message.

@@ -1,2 +1,6 @@
 paramiko>=3.4,<4   # the NBT's OpenSSH 5.2 only offers ssh-rsa host keys, dropped in paramiko 4
 
+
+# the last ones that come ready-made for a Mac with an Intel chip
+cryptography<49; sys_platform == "darwin" and platform_machine == "x86_64"
+bcrypt<5.1; sys_platform == "darwin" and platform_machine == "x86_64"

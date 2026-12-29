@@ -1,12 +1,15 @@
 # Easy AACP: CarPlay and more on your BMW's original screen
 
-A free Windows app that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
+A free app for Windows and Mac that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
 with just a USB stick. No new screen, no special cable.
 
 ### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.exe)
 
-One file, nothing to install. It needs a Windows computer, not a Mac or a phone. Windows shows a warning because the app is not signed:
-click *More info*, then *Run anyway*.
+One file, nothing to install. Windows shows a warning because the app is not signed: click *More info*, then *Run anyway*.
+
+### [Download for Mac](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP-mac.zip)
+
+New: nobody has used a stick from it in a car yet. See [how to open it on a Mac](#open-it-on-a-mac). A phone or tablet cannot make the stick.
 
 ![Apple CarPlay on the original screen of a 2013 BMW F10](docs/images/carplay.jpg)
 
@@ -56,6 +59,9 @@ You need a USB stick of 32 GB or less, and a phone cable that carries data.
 2. Plug in the USB stick. If the app asks to format it, everything on the stick is deleted.
 3. Click **Make the stick**. Pull it out when the app says so.
 
+Do you use an AI agent such as Claude Code or Codex? It can make the stick for you. Tell it: *"Read
+https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md and make the stick for my BMW with me."*
+
 ### 2. In your car
 
 1. Park outside with the engine running. Wait until iDrive is fully on, then plug in the stick.
@@ -75,6 +81,14 @@ You need a USB stick of 32 GB or less, and a phone cable that carries data.
 
 **Updating?** If this CarPlay is in your car already, make a new stick and do the same, but replace step 4: hold **BACK**, press
 **OPTION**, go to **Settings** and choose **Reboot**, under System or Advanced.
+
+## Open it on a Mac
+
+Apple has not checked this app, so your Mac says no the first time. You do this only once:
+
+1. Open the downloaded zip, then double-click **Easy-AACP**. The Mac says it was not opened. Click **Done**, not Move to Trash.
+2. Open **System Settings > Privacy & Security**, scroll down to **Security** and click **Open Anyway**. Type your Mac password.
+3. The Mac asks about files on a removable volume, or about a new accessory? Click **Allow**. That is your USB stick.
 
 ## Something went wrong?
 
@@ -147,6 +161,7 @@ the download is complete, not that the version is good.
 | Unlock SSH with this app | Not on a real car yet |
 | Update CarPlay in the car with a USB stick | Tested |
 | First install with a USB stick | Not on a real car yet |
+| A USB stick made on a Mac | Not on a real car yet |
 
 "Tested" with a USB stick means one car so far, my 2013 F10. On 28 December 2026 a stick from this app updated it from 2026.12.25.154 to the
 test build 2026.12.28.182. Earlier that day a stick from a [script for old versions](tools/old_version_stick.py) had updated it from

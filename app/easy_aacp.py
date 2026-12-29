@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Easy AACP: CarPlay and Android Auto for BMW's NBT screen, with a USB stick or a cable (unofficial).
+"""Easy AACP: CarPlay and Android Auto for BMW's NBT screen, with a USB stick or a cable (unofficial). Windows and Mac.
 
     1 Download   the newest official release from GitHub, checked against its SHA-256 sums, kept for use without internet
     2 Connect    finds the head unit on the ENET cable (port 22, or 31 as HU Tool sets it) and says what is wrong if not
@@ -20,6 +20,7 @@ import http.client
 import io
 import json
 import os
+import platform
 import queue
 import re
 import shutil
@@ -39,13 +40,15 @@ from collections import deque
 from pathlib import Path, PurePosixPath
 
 import cars
+import mac_stick
 import nbt_aa_installer as engine
 import nbt_ssh_unlock as unlock
 import usb_stick
 from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVEN, InstallError
 
+MAC = sys.platform == 'darwin'
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta4'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta5'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
 STOP_FILE = 'disable_aacp.txt'         # valinet's loader is meant to start nothing when a stick has it: not one to install with
@@ -118,6 +121,7 @@ TESTED = [
     ('Unlock SSH with this app', 'no'),
     ('Update CarPlay in the car with a USB stick', 'yes'),
     ('First install with a USB stick', 'no'),
+    ('A USB stick made on a Mac', 'no'),
 ]
 TESTED_WORDS = {'yes': 'Tested', 'others': 'Reported by owners', 'no': 'Not on a real car yet'}
 
@@ -185,13 +189,21 @@ def ask_github(url, fetch):
     return answer
 
 
+def trusted():
+    """How to know that it is really GitHub. A Python on a Mac can come without any certificates: then those of macOS."""
+    context = ssl.create_default_context()
+    if MAC and not context.cert_store_stats()['x509_ca'] and os.path.isfile('/etc/ssl/cert.pem'):
+        context.load_verify_locations('/etc/ssl/cert.pem')
+    return context
+
+
 def receive(url, data, progress, part):
     """What the server sends, added to data (a bytearray) and to the file part. With something in data already only the
     rest is asked for. progress(bytes here, bytes in all or 0)."""
     headers = {'User-Agent': 'easy-aacp'}
     if data:
         headers['Range'] = 'bytes=%d-' % len(data)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as answer:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30, context=trusted()) as answer:
         span = re.match(r'bytes (\d+)-\d+/(\d+)', answer.headers.get('Content-Range') or '')
         if data and not (answer.status == 206 and span and int(span.group(1)) == len(data)):
             forget(data, part)
@@ -655,7 +667,9 @@ def get_release(release, log, progress=None, cache=None, fetch=fetch, linked=Non
 
 def drive_kind(drive):
     """(Windows' number for the kind of drive: 2 a stick, 3 a drive in the computer, 4 a network drive, 5 a CD; how it is
-    formatted, '' when Windows does not say). None where there is no Windows."""
+    formatted, '' when Windows does not say). On a Mac words instead of the other numbers. None where it is neither."""
+    if MAC:
+        return mac_stick.drive_kind(drive)
     if sys.platform != 'win32':
         return None
     import ctypes
@@ -666,6 +680,9 @@ def drive_kind(drive):
 
 def stick_here():
     """The drive of the USB stick when exactly one is plugged in: the window to choose it opens there. Else None."""
+    if MAC:
+        there = [s[0] for s in sticks()]
+        return there[0] if len(there) == 1 and os.path.isdir(there[0]) and not there[0].startswith('/dev/') else '/Volumes'
     if sys.platform != 'win32':
         return None
     import ctypes
@@ -716,7 +733,9 @@ def _length(root):
 
 
 def eject(root):
-    """Like "Eject" in Windows: everything is written, and the stick can be pulled out. False: Windows did not let it go."""
+    """Like "Eject" in Windows: everything is written, and the stick can be pulled out. False: the computer did not let it go."""
+    if MAC:
+        return mac_stick.eject(root)
     if sys.platform != 'win32' or drive_kind(root)[0] != 2:
         return False
     # lock it (nobody else uses it), take it off, let it out, eject: the way Microsoft describes it
@@ -724,13 +743,19 @@ def eject(root):
 
 
 def plugged(root):
-    """True while Windows still has this drive letter: also after eject(), until somebody pulls the stick out."""
+    """True while Windows still has this drive letter: also after eject(), until somebody pulls the stick out. A Mac forgets
+    a stick with the eject()."""
+    if MAC:
+        return os.path.ismount(root)
     if sys.platform != 'win32':
         return False
     import ctypes
     return bool(ctypes.windll.kernel32.GetLogicalDrives() >> ord(root[0].upper()) - 65 & 1)
 
 
+PICK_STICK = 'Choose the USB stick, in the list on the left.'
+LOCKED = 'This stick is write-protected. Look for a small switch on it, or take another one.'
+IN_USE = 'Another program is using this stick. Close its files and windows, then try again.'
 FORMAT_LIMIT = 32 * 1024 ** 3               # Windows makes no FAT32 above that
 
 
@@ -747,11 +772,22 @@ def not_to_format(stick, there, kind, system):
 
 def format_stick(stick, log):
     """Formats the stick the owner has said yes to (an entry of sticks()) as FAT32, which deletes what is on it. Looks again
-    first that it is still that very one: another stick can have its letter by now."""
+    first that it is still that very one: another stick can have its letter by now. Returns where it is afterwards."""
     root = stick[0]
     refused = not_to_format(stick, sticks(), drive_kind(root)[0], os.environ.get('SystemDrive', 'C:'))
     if refused:
         raise InstallError(refused)
+    if MAC:
+        there = mac_stick.stick_at(root)
+        if not there or there['number'] != stick[5]:
+            raise InstallError(not_to_format(stick, [], 2, ''))
+        log('Formatting %s as FAT32' % there['disk'])
+        now, wrong = mac_stick.erase(there, log)
+        if wrong:
+            raise InstallError({'locked': LOCKED, 'busy': IN_USE, 'not allowed': ALLOW}.get(wrong, 'The Mac could not format this stick. Pull it out, plug it in '
+                                                                             'and try again, or take another one.'))
+        log('Formatted: %s' % there['disk'])
+        return now
     import ctypes
     heard_of, told = [], ctypes.WINFUNCTYPE(ctypes.c_ubyte, ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p)
 
@@ -773,14 +809,16 @@ def format_stick(stick, log):
         time.sleep(1)                       # 8: in use. Windows itself looks at a stick for a while after it is plugged in
     if 'done' not in heard_of or drive_kind(root) != (2, 'FAT32'):
         log('Format: Windows says %s' % sorted(set(map(str, heard_of))))
-        raise InstallError('This stick is write-protected. Look for a small switch on it, or take another one.' if 7 in heard_of else
-                           'Another program is using this stick. Close its files and windows, then try again.' if 8 in heard_of else
+        raise InstallError(LOCKED if 7 in heard_of else IN_USE if 8 in heard_of else
                            'Windows could not format this stick. Take another one.')
     log('Formatted: %s' % root)
+    return root
 
 
 def sticks():
     """The USB sticks that are plugged in: (drive, name, format, free bytes, size, number of this format). Size 0: not known."""
+    if MAC:
+        return mac_stick.sticks()
     if sys.platform != 'win32':
         return []
     import ctypes
@@ -803,21 +841,33 @@ def sticks():
     return found
 
 
+ALLOW = ('The Mac does not let this app use the stick. Open System Settings > Privacy & Security > Files & Folders, find this app (or '
+         'Terminal), switch "Removable Volumes" on, then try again.')
+
+
+def short(root):
+    """A drive as people know it: "E:", or the whole place on a Mac."""
+    return root[:2] if root[1:2] == ':' else root
+
+
 def check_stick(drive):
     """The Path of a USB stick a car can read, and the names on it. Everything else is refused."""
     drive = Path(drive)
     if not drive.is_dir():
         raise InstallError('This drive cannot be opened. Is the stick still in?')
     if drive.resolve() != Path(drive.resolve().anchor) and not os.path.ismount(drive):
-        raise InstallError('That is a folder. Choose the stick itself (its drive letter): the file has to be on the top '
-                           'level of the stick.')
+        raise InstallError('That is a folder. Choose the stick itself%s: the file has to be on the top '
+                           'level of the stick.' % ('' if MAC else ' (its drive letter)'))
     system = os.environ.get('SystemDrive')
     if system and drive.resolve().drive.lower() == system.lower() or drive.resolve() == Path('/'):
         raise InstallError('That is the drive of this computer, not a USB stick.')
     kind, formatted = drive_kind(drive) or (2, '')
     if kind != 2:
-        raise InstallError('Windows says that is not a USB stick, but %s. Choose the stick, or try another one.' % (
-            {3: 'a drive of this computer', 4: 'a network drive', 5: 'a CD or DVD'}.get(kind, 'something else')))
+        raise InstallError('That is not a USB stick, but %s. Choose the stick, or try another one.' % (
+            {3: 'a drive of this computer', 4: 'a network drive', 5: 'a CD or DVD'}.get(kind, kind if MAC else 'something else')))
+    if MAC and formatted not in ('FAT32', 'FAT'):
+        raise InstallError('This stick is formatted as %s, and the car needs FAT32 with a Master Boot Record. This app can format it: go '
+                           'back, plug it in and click "Format". That deletes what is on it.' % formatted)
     if formatted not in ('', 'FAT32', 'FAT'):
         raise InstallError('This stick is formatted as %s, and the car needs FAT32. Take a stick of 32 GB or less and '
                            'format it in Windows Explorer: right-click the stick > Format > FAT32. That deletes what is on '
@@ -825,6 +875,8 @@ def check_stick(drive):
     try:
         names = os.listdir(drive)
     except OSError as exc:
+        if MAC and exc.errno == 1:
+            raise InstallError(ALLOW)
         raise InstallError('The stick could not be read (%s). Is it still in?' % (exc.strerror or exc))
     return drive, names
 
@@ -836,6 +888,7 @@ def private(text):
     if len(home) > 3:
         for way in {home, home.replace('\\', '\\\\'), home.replace('\\', '/')}:
             text = re.sub(re.escape(way) + r'(?!\w)', '~', text, flags=re.IGNORECASE)
+    text = re.sub(r'/Volumes/[^/\r\n]+?(?=/|[\'"]|: | is |$)', '/Volumes/(stick)', text, flags=re.MULTILINE)     # can be somebody's name
     text = re.sub(r'\bUPD(?!12345\b)\d{5}(?!\d)', 'UPD.....', text, flags=re.IGNORECASE)     # often the last digits of the VIN
     return re.sub(r'\b(?:WB[ASXY]|WMW|5UX|5YM|4US|3MW)[A-HJ-NPR-Z0-9]{14}\b', '(VIN)', text, flags=re.IGNORECASE)
 
@@ -875,11 +928,12 @@ def neighbours():
     """The 169.254.x.x addresses this computer has just talked to (its ARP table): after a restart the head unit
     sometimes takes another address than 169.254.199.99. Reads a table, scans nothing."""
     try:
-        text = subprocess.run(['arp', '-a'], capture_output=True, timeout=10,
+        text = subprocess.run(['arp', '-an' if MAC else '-a'], capture_output=True, timeout=10,
                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout.decode('ascii', 'replace')
     except (OSError, subprocess.SubprocessError):
         return []
     own = set(re.findall(r'(169\.254\.\d+\.\d+) ---', text))     # Windows: "Interface: 169.254.3.4 --- 0x5"
+    own |= set(re.findall(r'(169\.254\.\d+\.\d+)\) at .* permanent', text))      # a Mac: "? (169.254.3.4) at 1:2:3:4:5:6 on en5 permanent"
     found = []
     for address in re.findall(r'169\.254\.\d+\.\d+', text):
         if address not in own and address not in found and not address.endswith('.255'):
@@ -1192,6 +1246,9 @@ def picture(root, width, height, back, boxes):
     return image
 
 
+HAND = 'pointinghand' if MAC else 'hand2'
+
+
 def set_style(root, ttk):
     """The ttk styles. Returns (px, fonts, images); px() scales a length to the display (Tk does that for fonts
     only); the images must be kept, Tk forgets them otherwise."""
@@ -1271,7 +1328,7 @@ def set_style(root, ttk):
     button('Card.Foot.TButton', side, side, c['soft'], c['line'], c['raised'], (px(14), px(7)), base, c['raised'])
 
     def hand(event):
-        event.widget.configure(cursor='arrow' if event.widget.instate(['disabled']) else 'hand2')
+        event.widget.configure(cursor='arrow' if event.widget.instate(['disabled']) else HAND)
     for kind in ('TButton', 'TCheckbutton', 'TRadiobutton', 'TCombobox'):
         root.bind_class(kind, '<Enter>', hand, add='+')
     button('Page.Accent.TButton', page, c['accent'], c['on_accent'], None, c['accent_hover'], pad, fonts['bold'], page)
@@ -1348,7 +1405,13 @@ def set_style(root, ttk):
 
 
 def dark_title(window):
-    """Windows: the title bar in dark too (Windows 10 20H1 and later; others keep theirs)."""
+    """The title bar in dark too (Windows 10 20H1 and later, macOS 10.14 and later; others keep theirs)."""
+    if MAC:
+        try:
+            window.update_idletasks()
+            window.tk.call('tk::unsupported::MacWindowStyle', 'appearance', window._w, 'darkaqua')
+        except Exception:
+            pass
     if sys.platform == 'win32':
         try:
             import ctypes
@@ -1812,7 +1875,8 @@ class Unlock:
             self.show(0)
 
     def choose_stick(self):
-        path = self.app.files.askdirectory(parent=self.window, title='The USB stick (its drive)')
+        path = self.app.files.askdirectory(parent=self.window, message=PICK_STICK) if MAC else \
+            self.app.files.askdirectory(parent=self.window, title='The USB stick (its drive)')
         if path and self.alive():
             self.stick, self.written = path, None
             self.show(1)
@@ -1926,6 +1990,11 @@ class Copying:
             self.next = None
 
 
+WHY_FORMAT = ('The car needs FAT32 with a Master Boot Record, and this stick is set up in another way.' if MAC else
+              'The car can only read a stick in the FAT32 format, and this one has another.')
+NOT_OUT = 'Eject it in %s first: another program is using it.' % ('the Finder' if MAC else 'Windows')
+
+
 class UsbStick:
     """What people see first: which screen, make the stick, what to do in the car. It fills the main window; the steps for the
     cable are behind the small button at the bottom."""
@@ -2034,7 +2103,7 @@ class UsbStick:
             i += 1
         for part in parts:
             if part.winfo_class() != 'TButton':
-                part.configure(cursor='hand2')
+                part.configure(cursor=HAND)
                 part.bind('<Button-1>', lambda event: choose())
         card.configure(takefocus=1)
         card.bind('<Enter>', lambda event: card.state(['active']))
@@ -2136,7 +2205,7 @@ class UsbStick:
         """A newer release of this app: asked for once, in the background, and shown when it is there."""
         app = self.app
         if app.app_out and self.at == 'make':
-            self.newer.configure(text='There is a newer Easy AACP: %s. Click here to get it.' % app.app_out, cursor='hand2')
+            self.newer.configure(text='There is a newer Easy AACP: %s. Click here to get it.' % app.app_out, cursor=HAND)
         if not self.asked_app:
             self.asked_app = True
 
@@ -2211,7 +2280,7 @@ class UsbStick:
             root, name, kind, free, size = one[:5]
             ready = kind in ('FAT32', 'FAT')
             fits = 0 < size <= FORMAT_LIMIT
-            self.name.configure(text='%s (%s)' % (name or 'USB stick', root[:2]))
+            self.name.configure(text='%s (%s)' % (name or 'USB stick', short(root)))
             self.state.configure(foreground=UI['ok' if ready else 'bad'], text=(
                 'Ready to use, %s free' % amount(free) if ready else
                 'It has to be formatted first.' if fits else 'Too large. Take a stick of 32 GB or less.'))
@@ -2227,7 +2296,8 @@ class UsbStick:
         else:
             ready = False
             self.name.configure(text='Plug in a USB stick')
-            self.state.configure(text='An empty one, 32 GB or less.', foreground=UI['soft'])
+            self.state.configure(text='An empty one, 32 GB or less.' + (' The Mac asks about an accessory? Click Allow. About a disk it cannot '
+                                                                        'read? Click Ignore.' if MAC else ''), foreground=UI['soft'])
         self.choose.configure(text='Format' if self.wrong else 'Change' if one else 'Choose', command=self.ask_format if self.wrong else self.browse,
                               style='Card.Accent.TButton' if self.wrong else 'Card.TButton')
         self.drive = (one[0] if one else self.by_hand) if ready else None
@@ -2237,8 +2307,8 @@ class UsbStick:
         """Format the stick, after a clear yes."""
         app, one = self.app, self.wrong
         if app.busy or not one or not app.ask(
-                'Format this USB stick?', 'Everything on %s (%s) will be deleted: %s. You cannot get it back.\n\nThe car can only read a stick in the '
-                'FAT32 format, and this one has another.' % (one[1] or 'the USB stick', one[0][:2], amount(one[4])), 'Delete and format', careful=True):
+                'Format this USB stick?', 'Everything on %s (%s) will be deleted: %s. You cannot get it back.\n\n%s' % (
+                    one[1] or 'the USB stick', short(one[0]), amount(one[4]), WHY_FORMAT), 'Delete and format', careful=True):
             return
         self.busy = True
         self.page('work', 'Formatting the stick', 'Leave it plugged in.')
@@ -2263,9 +2333,10 @@ class UsbStick:
             part.state(['disabled' if on else '!disabled'])
 
     def browse(self):
-        path = self.app.files.askdirectory(parent=self.app.root, title='The USB stick (its drive)', initialdir=stick_here())
+        path = self.app.files.askdirectory(parent=self.app.root, initialdir=stick_here(), **({'message': PICK_STICK} if MAC else {'title': 'The USB stick (its drive)'}))
         if path and self.at == 'make':
-            self.by_hand = os.path.splitdrive(path)[0] + '\\' if os.path.splitdrive(path)[0] else path      # the whole stick, not a folder on it
+            top = re.match(r'[A-Za-z]:|/Volumes/[^/]+', path)       # the whole stick, not a folder on it
+            self.by_hand = path if not top else top.group() + '\\' if path[1:2] == ':' else top.group()
             self.show_sticks(self.found)
 
     def stop(self, title, text, again=None, name='Try again'):
@@ -2321,7 +2392,7 @@ class UsbStick:
         def job():
             version = make_stick(kind, path, app.log, progress=far, link=link)
             out = eject(path)
-            app.log('The stick is ejected' if out else 'Windows did not let the stick go: it has to be ejected by hand')
+            app.log('The stick is ejected' if out else 'The computer did not let the stick go: it has to be ejected by hand')
             return version, out
 
         def done(result):
@@ -2341,7 +2412,7 @@ class UsbStick:
         self.copying = Copying(body, app.tk, px, out=True)
         self.copying.canvas.pack(pady=(px(44), 0))
         self.words(body, 'Now pull it out of the computer', 'title', 'text', gap=40)
-        self.words(body, 'It is ejected already. You can take it out.' if ejected else 'Eject it in Windows first: another program is using it.', gap=4)
+        self.words(body, 'It is ejected already. You can take it out.' if ejected else NOT_OUT, gap=4)
         self.main = app.ttk.Button(body, text='Next', style='Big.Accent.TButton', command=self.in_car)
         self.main.pack(anchor='w', pady=(px(22), 0))
         self.was_in = False
@@ -2397,9 +2468,14 @@ def make_stick(kind, path, log, fetch=fetch, cache=None, progress=None, link=Non
     if STOP_FILE in [name.lower() for name in names]:
         raise InstallError('There is a file %s on this stick. It is there to switch CarPlay off. Use an empty stick.' % STOP_FILE)
     cache = Path(cache or cache_dir())
+    say = log
+    if MAC:                             # valinet's part asks only Windows how a stick is formatted. check_stick() knows
+        log = lambda text: None if 'is ?, not FAT32' in text else say(text)
     try:
         if kind == 'nbt-off':
             usb_stick.nbt_stick(drive, None, log)
+            if MAC:
+                mac_stick.tidy(drive, [usb_stick.v150.USB_BIN])
             return ''
         if kind == 'nbt':
             folder = get_linked(link, log, progress, cache, fetch) if link else get_stick_release(log, fetch, cache, progress)
@@ -2408,6 +2484,8 @@ def make_stick(kind, path, log, fetch=fetch, cache=None, progress=None, link=Non
             log('Version for the stick: %s' % folder.name)
             try:
                 usb_stick.nbt_stick(drive, folder, log)
+                if MAC:
+                    mac_stick.tidy(drive, [usb_stick.v150.USB_BIN])
                 return json.loads((folder / 'payload' / 'manifest.json').read_text(encoding='utf-8'))['version'].split('-')[0]
             except (InstallError, usb_stick.v150.InstallError, ValueError, KeyError, FileNotFoundError) as exc:
                 if whole(folder, log):
@@ -2429,6 +2507,8 @@ def make_stick(kind, path, log, fetch=fetch, cache=None, progress=None, link=Non
     except (InstallError, usb_stick.v150.InstallError) as exc:
         raise InstallError(str(exc))
     except OSError as exc:
+        if MAC and exc.errno == 1:
+            raise InstallError(ALLOW)
         raise InstallError('The stick could not be written (%s). Is it write-protected, or pulled out?' % (exc.strerror or exc))
 
 
@@ -2610,6 +2690,8 @@ class App:
         root.geometry('%dx%d' % (max(least_w, min(px(1040), root.winfo_screenwidth() - px(80))),
                                  max(least_h, min(px(600), root.winfo_screenheight() - px(80)))))
         root.protocol('WM_DELETE_WINDOW', self.close)
+        if MAC:                             # Cmd+Q would end it without a question, also half way through
+            root.createcommand('::tk::mac::Quit', lambda: self.root.grab_current() or self.close())
         self.sticking = UsbStick(self)
         self.show_home()
         self.pump()
@@ -2742,7 +2824,7 @@ class App:
         self.toggle.configure(text='Hide details' if on else 'Show details')
 
     def copy_details(self):
-        system = 'Windows build %d' % sys.getwindowsversion().build if sys.platform == 'win32' else sys.platform
+        system = 'Windows build %d' % sys.getwindowsversion().build if sys.platform == 'win32' else 'macOS ' + platform.mac_ver()[0] if MAC else sys.platform
         text = '%s %s, %s\n%s\n' % (TITLE, VERSION, system, self.output.get('1.0', 'end').strip())
         self.root.clipboard_clear()
         self.root.clipboard_append(text)

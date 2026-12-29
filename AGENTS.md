@@ -1,8 +1,10 @@
 # For everybody who works on this repository, people and AI agents
 
+**Here to make a USB stick for a car owner?** That is another page: [docs/AI-AGENTS.md](docs/AI-AGENTS.md).
+
 ## What this is
 
-**Easy AACP** is a Windows app for BMW owners who are not technicians. It installs the CarPlay and Android Auto software of other
+**Easy AACP** is an app for Windows and Mac, for BMW owners who are not technicians. It installs the CarPlay and Android Auto software of other
 projects: for now only valinet's, on the NBT (iDrive 4). The CIC (iDrive 3) is "Coming soon": the app makes no stick for it, and no text
 may promise one. The app has none of the software in it: it downloads releases. Improve the software in the car in its own repository.
 
@@ -11,14 +13,16 @@ may promise one. The app has none of the software in it: it downloads releases. 
 | `app/easy_aacp.py` | The app: window, download, messages. `VERSION`, `NEWEST`, `INSTALLERS`, `TESTED` are at the top |
 | `app/cars.py` | Which head unit is it, does it work. Knowledge only |
 | `app/usb_stick.py` | Sticks for installing without the cable. NBT: valinet's newest release that fits, or the one of a pasted link. CIC: coming soon, not offered |
+| `app/mac_stick.py` | USB sticks on a Mac, through Apple's `diskutil`: find, format, eject. Not sure means no |
+| `app/stick.py` | The same stick without a window, for agents: `list` and `make` |
 | `app/nbt_aa_installer_150.py` | valinet's installer of 2026.12.24.150, unchanged, only for its USB function |
 | `app/nbt_ssh_unlock.py` | The one-time SSH step, for "Unlock SSH (first time)" |
 | `app/check_upstream.py` | For the owner: is there a release of valinet the app cannot use |
 | `app/test_*.py` | Tests, all without a car |
 | `tools/old_version_stick.py` | Not part of the app: a stick for cars with a version from before 2026.12.24 |
-| `app/build_windows.ps1`, `build_mac.sh`, `easy.ico` | Building the app |
+| `app/build_windows.ps1`, `build_mac.sh`, `easy_aacp_mac.spec`, `easy.ico` | Building the app |
 | `RELEASE_NOTES.md` | Text of the next release |
-| `.github/workflows/windows-app.yml` | Tests, `.exe`, draft release |
+| `.github/workflows/windows-app.yml` | Tests on Windows and two Macs, `.exe`, Mac app, draft release |
 | `.github/workflows/upstream-watch.yml` | Daily look at valinet's releases |
 | `README.md` | The front page |
 | `docs/` | [Compatibility](docs/COMPATIBILITY.md), [roadmap](docs/ROADMAP.md), [updating](docs/UPDATING.md) |
@@ -45,7 +49,7 @@ may promise one. The app has none of the software in it: it downloads releases. 
 
 ## How the app is made
 
-- Python 3.8+, `tkinter`, and `paramiko` 3.x (version 4 cannot talk to the NBT any more). Nothing else.
+- Python 3.9+, `tkinter`, and `paramiko` 3.x (version 4 cannot talk to the NBT any more). Nothing else.
 - Work happens in a thread (`App.work`). It talks to the window only through the queue that `App.pump` empties. Never touch a
   widget from a thread.
 - Everything that goes wrong becomes one short title and one text that says **what it means for the car and what to do next**
@@ -66,12 +70,13 @@ python easy_aacp.py                  the app
 python test_easy_aacp.py             download, install, errors, on a pretend car
 python test_nbt_ssh_unlock.py       the SSH step
 python test_companion.py            car check, versions, USB sticks, texts that must agree
+python test_mac_stick.py            which disk is a USB stick, stick.py. On a Mac also a real disk image
 python test_window.py      the real window, clicked through. On Linux: xvfb-run -a python test_window.py
 ```
 
 `test_window.py` takes names of parts, to run one of them or several next to each other.
 
-1. Run all four before and after. For a bug: first a test that shows it.
+1. Run all five before and after. For a bug: first a test that shows it.
 2. Changed the window? Look at it, at 100 % and at 150 %.
 3. Changed what the app can do? Then `README.md`, `RELEASE_NOTES.md` too.
 4. Small commits that say what changes for the user. Read the whole diff once for personal data before anything goes out.

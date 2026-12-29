@@ -93,6 +93,8 @@ def test_stick():
         os.path.ismount, easy.drive_kind = real, kind
         if system:
             os.environ['SystemDrive'] = system
+        else:
+            del os.environ['SystemDrive']
 
 
 def test_log():
