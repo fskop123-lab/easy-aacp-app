@@ -12,6 +12,8 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## New in this version
 
+- **"No safe connection to GitHub" is fixed.** On some Windows PCs the app stopped with that, though the internet worked: Windows did not have
+  the certificate GitHub uses yet. Now the app brings it along. If the date of your computer is wrong, it says so.
 - **The Windows app is now a folder in a zip.** Windows took beta 6 and beta 7 for a virus. Those were one file that unpacked itself at every
   start, which some harmful programs do too.
 - **Some virus scanners may still warn.** On VirusTotal 2 of 70 scanners flagged a test build made the same way, Microsoft was one of them.

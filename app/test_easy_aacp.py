@@ -323,6 +323,23 @@ def test_internet():
             lambda: easy.get_tagged('v1', quiet, cache=empty, fetch=answer(what)))), 'internet: %s is explained' % name)
 
 
+def test_trusted():
+    """A Windows that has not fetched GitHub's authority yet (beta 5: "No safe connection to GitHub")."""
+    real, names = ssl.create_default_context, lambda c: {dict(x[0] for x in a['subject']).get('commonName') for a in c.get_ca_certs()}
+    ssl.create_default_context = lambda: ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)        # checks, but knows nobody
+    try:
+        context = easy.trusted()
+    finally:
+        ssl.create_default_context = real
+    check({'ISRG Root X1', 'USERTrust ECC Certification Authority', 'DigiCert Global Root G2'} <= names(context), 'trusted: GitHub is known without the computer\'s help')
+    check(context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname, 'trusted: it still checks')
+    check(names(real()) <= names(easy.trusted()), 'trusted: what the computer knows still counts')
+    for code, part in ((9, 'date or time'), (10, 'date or time'), (20, 'sign in there first'), (18, 'sign in there first')):
+        wrong = ssl.SSLCertVerificationError('x')
+        wrong.verify_code = code
+        check(part in easy.why(urllib.error.URLError(wrong)) and part in easy.why(wrong), 'trusted: code %d is explained' % code)
+
+
 def test_pace():
     now = [0.0]
     pace = easy.Pace(lambda: now[0])
@@ -604,6 +621,7 @@ if __name__ == '__main__':
         releases = test_download()
         test_installer_known()
         test_internet()
+        test_trusted()
         test_pace()
         test_resume()
         test_older()

@@ -45,6 +45,7 @@ import nbt_aa_installer as engine
 import nbt_ssh_unlock as unlock
 import usb_stick
 from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVEN, InstallError
+from roots import ROOTS
 
 MAC = sys.platform == 'darwin'
 TITLE = 'Easy AACP'
@@ -176,6 +177,8 @@ def why(exc):
         if exc.code in (403, 429):
             return 'GitHub has had too many requests from this network. Wait up to an hour, or use another network'
         return 'GitHub answered with an error (%d). Try again later' % exc.code
+    if getattr(getattr(exc, 'reason', exc), 'verify_code', 0) in (9, 10):         # not valid yet, or not any more
+        return 'The date or time of this computer looks wrong. Set it in the settings of the computer, then try again'
     if isinstance(exc, (ValueError, ssl.SSLError)) or isinstance(getattr(exc, 'reason', None), ssl.SSLError):
         return ('No safe connection to GitHub. On hotel or guest Wi-Fi: open a web browser and sign in there first. Also '
                 'check the date of this computer')
@@ -193,6 +196,7 @@ def ask_github(url, fetch):
 def trusted():
     """How to know that it is really GitHub. A Python on a Mac can come without any certificates: then those of macOS."""
     context = ssl.create_default_context()
+    context.load_verify_locations(cadata=ROOTS)         # the computer's own list can lack GitHub's: see roots.py
     if MAC and not context.cert_store_stats()['x509_ca'] and os.path.isfile('/etc/ssl/cert.pem'):
         context.load_verify_locations('/etc/ssl/cert.pem')
     return context

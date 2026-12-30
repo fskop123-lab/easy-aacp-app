@@ -123,7 +123,7 @@ jobs:
           name="Easy-AACP-python"
           mkdir -p "release/$name"
           cp app/easy_aacp.py app/cars.py app/easy.ico app/nbt_aa_installer.py \
-             app/nbt_aa_installer_150.py app/usb_stick.py app/mac_stick.py app/stick.py \
+             app/nbt_aa_installer_150.py app/usb_stick.py app/mac_stick.py app/stick.py app/roots.py \
              app/nbt_ssh_unlock.py app/requirements.txt docs/AI-AGENTS.md README.md LICENSE LICENSE-GPL-3.0.txt NOTICE.md NOTICE-nbt-aacp.md "release/$name/"
           (cd release && python -m zipfile -c "$name.zip" "$name")
 
