@@ -27,12 +27,21 @@ VSVersionInfo(
     # so do the licenses of the libraries in it
     $python_license = Join-Path (& $Python -c 'import sys; print(sys.base_prefix)') 'LICENSE.txt'
     if (-not (Test-Path $python_license)) { throw 'The license of Python was not found' }
-    & $Python -m PyInstaller --noconfirm --clean --onedir --noupx --windowed --name Easy-AACP `
+    & $Python -m PyInstaller.utils.cliutils.makespec --onedir --noupx --windowed --name Easy-AACP `
         --icon "$PSScriptRoot\easy.ico" --version-file "$PSScriptRoot\build\version.txt" `
         --add-data "$PSScriptRoot\..\LICENSE;." --add-data "$PSScriptRoot\..\NOTICE.md;." --add-data "$PSScriptRoot\..\NOTICE-nbt-aacp.md;." `
         --add-data "$python_license;python" --copy-metadata paramiko --copy-metadata bcrypt --copy-metadata pynacl --copy-metadata cffi `
-        --distpath dist --workpath build --specpath build "$PSScriptRoot\easy_aacp.py"
+        --specpath build "$PSScriptRoot\easy_aacp.py"
+    if ($LASTEXITCODE -ne 0) { throw 'The spec file could not be made' }
+    # append_pkg=False: the app's code is a file of its own (Easy-AACP.pkg), not glued to the end of the .exe. Microsoft's label
+    # was milder then, but still there: the .exe alone, without any of our code, is flagged too (VirusTotal, 29 December 2026)
+    $spec = Get-Content -Raw build\Easy-AACP.spec
+    $split = $spec.Replace('exclude_binaries=True,', 'exclude_binaries=True, append_pkg=False,')
+    if ($split -eq $spec) { throw 'The spec file looks different: append_pkg could not be set' }
+    Set-Content -Encoding ascii build\Easy-AACP.spec $split
+    & $Python -m PyInstaller --noconfirm --clean --distpath dist --workpath build build\Easy-AACP.spec
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
+    if (-not (Test-Path dist\Easy-AACP\Easy-AACP.pkg)) { throw 'Easy-AACP.pkg is missing' }
     & $Python -c "import shutil; shutil.make_archive('dist/Easy-AACP-windows', 'zip', 'dist', 'Easy-AACP')"
     if ($LASTEXITCODE -ne 0) { throw 'The zip could not be made' }
     (Get-Item dist\Easy-AACP\Easy-AACP.exe).VersionInfo | Format-List FileDescription, FileVersion
