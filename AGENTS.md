@@ -12,6 +12,7 @@ may promise one. The app has none of the software in it: it downloads releases. 
 |---|---|
 | `app/easy_aacp.py` | The app: window, download, messages. `VERSION`, `NEWEST`, `INSTALLERS`, `TESTED` are at the top |
 | `app/roots.py` | The certificate authorities GitHub uses: some computers do not have them yet. Data only |
+| `app/windows_https.py` | Downloads through Windows itself where Python's check fails. Windows checks the certificate; never switch that off |
 | `app/cars.py` | Which head unit is it, does it work. Knowledge only |
 | `app/usb_stick.py` | Sticks for installing without the cable. NBT: valinet's newest release that fits, or the one of a pasted link. CIC: coming soon, not offered |
 | `app/mac_stick.py` | USB sticks on a Mac, through Apple's `diskutil`: find, format, eject. Not sure means no |

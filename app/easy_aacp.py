@@ -46,6 +46,7 @@ import nbt_ssh_unlock as unlock
 import usb_stick
 from nbt_aa_installer import RT_DIR, SLOT_FILE, SLOT_INFO, SLOT_MARK, SLOT_PROVEN, InstallError
 from roots import ROOTS
+from windows_https import Answer
 
 MAC = sys.platform == 'darwin'
 TITLE = 'Easy AACP'
@@ -171,6 +172,11 @@ class Damaged(InstallError):
 TROUBLE = (OSError, ValueError, http.client.HTTPException)      # what asking GitHub can end in (URLError is an OSError)
 
 
+def unsafe(exc):
+    """Did the check fail that this is really GitHub?"""
+    return isinstance(exc, ssl.SSLError) or isinstance(getattr(exc, 'reason', None), ssl.SSLError)
+
+
 def why(exc):
     """What went wrong with the internet, in words that help."""
     if isinstance(exc, urllib.error.HTTPError):
@@ -179,9 +185,11 @@ def why(exc):
         return 'GitHub answered with an error (%d). Try again later' % exc.code
     if getattr(getattr(exc, 'reason', exc), 'verify_code', 0) in (9, 10):         # not valid yet, or not any more
         return 'The date or time of this computer looks wrong. Set it in the settings of the computer, then try again'
-    if isinstance(exc, (ValueError, ssl.SSLError)) or isinstance(getattr(exc, 'reason', None), ssl.SSLError):
-        return ('No safe connection to GitHub. On hotel or guest Wi-Fi: open a web browser and sign in there first. Also '
-                'check the date of this computer')
+    if isinstance(exc, ValueError) or unsafe(exc):
+        cause = getattr(exc, 'reason', exc)
+        cause = (getattr(cause, 'verify_message', '') or getattr(cause, 'reason', '') or 'no detail') if unsafe(exc) else 'the answer was not from GitHub'
+        return ('No safe connection to GitHub (%s). On hotel or guest Wi-Fi: open a web browser and sign in there first. Also '
+                'check the date of this computer' % str(cause)[:80])
     return 'No internet. Check the connection of this computer, then try again (%s)' % getattr(exc, 'reason', exc)
 
 
@@ -202,13 +210,28 @@ def trusted():
     return context
 
 
+def connect(url, headers):
+    """GitHub's answer. Where Python cannot tell that it is GitHub, Windows is asked: it checks the certificate itself."""
+    try:
+        return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30, context=trusted())
+    except OSError as exc:
+        if not unsafe(exc) or sys.platform != 'win32':
+            raise
+        try:
+            return Answer(url, headers)
+        except urllib.error.HTTPError:          # that is an answer of GitHub
+            raise
+        except OSError:
+            raise exc
+
+
 def receive(url, data, progress, part):
     """What the server sends, added to data (a bytearray) and to the file part. With something in data already only the
     rest is asked for. progress(bytes here, bytes in all or 0)."""
     headers = {'User-Agent': 'easy-aacp'}
     if data:
         headers['Range'] = 'bytes=%d-' % len(data)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30, context=trusted()) as answer:
+    with connect(url, headers) as answer:
         span = re.match(r'bytes (\d+)-\d+/(\d+)', answer.headers.get('Content-Range') or '')
         if data and not (answer.status == 206 and span and int(span.group(1)) == len(data)):
             forget(data, part)

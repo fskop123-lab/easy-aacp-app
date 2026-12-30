@@ -340,6 +340,38 @@ def test_trusted():
         check(part in easy.why(urllib.error.URLError(wrong)) and part in easy.why(wrong), 'trusted: code %d is explained' % code)
 
 
+def test_windows_way():
+    """Python cannot tell that it is GitHub: Windows is asked, once, and only then."""
+    real, asked = (urllib.request.urlopen, easy.Answer, easy.sys.platform), []
+    refused = urllib.error.URLError(ssl.SSLCertVerificationError('self signed'))
+
+    def tried(first, second, platform='win32'):
+        def urlopen(*_, **__):
+            raise first
+
+        def answer(url, headers):
+            asked.append(url)
+            if isinstance(second, Exception):
+                raise second
+            return second
+        asked.clear()
+        urllib.request.urlopen, easy.Answer, easy.sys.platform = urlopen, answer, platform
+        try:
+            return easy.connect('https://x', {})
+        except Exception as exc:
+            return exc
+        finally:
+            urllib.request.urlopen, easy.Answer, easy.sys.platform = real
+    missing = urllib.error.HTTPError('x', 404, 'none', {}, None)
+    check(tried(refused, 'here') == 'here' and len(asked) == 1, 'windows: asked when the certificate is in doubt')
+    check(tried(refused, OSError('Windows says 12175')) is refused, 'windows: when it says no too, the first reason counts')
+    check(tried(refused, missing) is missing, "windows: GitHub's own no is passed on")
+    check(tried(refused, 'here', 'darwin') is refused and not asked, 'windows: only on Windows')
+    for other in (urllib.error.URLError('unreachable'), missing, ConnectionResetError('gone')):
+        check(tried(other, 'here') is other and not asked, 'windows: not asked for %s' % type(other).__name__)
+    check('(the answer was not from GitHub)' in easy.why(ValueError('x')), 'windows: a strange answer is named')
+
+
 def test_pace():
     now = [0.0]
     pace = easy.Pace(lambda: now[0])
@@ -622,6 +654,7 @@ if __name__ == '__main__':
         test_installer_known()
         test_internet()
         test_trusted()
+        test_windows_way()
         test_pace()
         test_resume()
         test_older()
