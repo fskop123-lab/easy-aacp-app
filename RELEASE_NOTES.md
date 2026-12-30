@@ -14,6 +14,10 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 - **The Windows app is now a folder in a zip.** Windows took beta 6 and beta 7 for a virus. Those were one file that unpacked itself at every
   start, which some harmful programs do too.
+- **Some virus scanners may still warn.** On VirusTotal 2 of 70 scanners flagged a test build made the same way, Microsoft was one of them.
+  That build's .exe had none of this app's code in it: the app is new and not signed. If Windows names a virus, leave it closed and
+  [tell me](https://github.com/fskop123-lab/easy-aacp-app/issues). **Easy-AACP-python.zip** below is the same app without an .exe, for people
+  who have Python.
 - **Formatting is one click less to find:** does the stick have to be formatted? Then the big button does it all. It shows how much is on
   the stick, asks, formats it and makes it. The download comes first, so nothing is deleted when the internet does not work.
 - **Your file names stay yours:** the helper for AI agents (`stick.py`) told the agent the first 10 file names on the stick. Now it only
