@@ -342,7 +342,7 @@ def test_trusted():
 
 def test_windows_way():
     """Python cannot tell that it is GitHub: Windows is asked, once, and only then."""
-    real, asked = (urllib.request.urlopen, easy.Answer, easy.sys.platform), []
+    real, asked = (urllib.request.urlopen, easy.Answer, easy.trusted, easy.sys.platform), []
     refused = urllib.error.URLError(ssl.SSLCertVerificationError('self signed'))
 
     def tried(first, second, platform='win32'):
@@ -355,13 +355,14 @@ def test_windows_way():
                 raise second
             return second
         asked.clear()
-        urllib.request.urlopen, easy.Answer, easy.sys.platform = urlopen, answer, platform
+        # no real certificates: a Mac that is told to be Windows would look for the list of Windows
+        urllib.request.urlopen, easy.Answer, easy.trusted, easy.sys.platform = urlopen, answer, lambda: None, platform
         try:
             return easy.connect('https://x', {})
         except Exception as exc:
             return exc
         finally:
-            urllib.request.urlopen, easy.Answer, easy.sys.platform = real
+            urllib.request.urlopen, easy.Answer, easy.trusted, easy.sys.platform = real
     missing = urllib.error.HTTPError('x', 404, 'none', {}, None)
     check(tried(refused, 'here') == 'here' and len(asked) == 1, 'windows: asked when the certificate is in doubt')
     check(tried(refused, OSError('Windows says 12175')) is refused, 'windows: when it says no too, the first reason counts')
