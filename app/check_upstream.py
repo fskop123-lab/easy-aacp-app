@@ -39,7 +39,7 @@ def ask(url, *more):
 
 def look(fetch=ask):
     """(title or None when nothing is to be done, the report as Markdown)"""
-    releases = [r for r in easy.ask_github(easy.RELEASES, fetch) if isinstance(r, dict) and not r.get('draft')
+    releases = [r for r in easy.all_releases(easy.RELEASES, fetch) if not r.get('draft')
                 and easy.version_key(str(r.get('tag_name', '')))]
     # his test versions come several a day, and nobody gets them by himself: only the normal ones count
     newest = max([r for r in releases if not r.get('prerelease')] or releases, key=lambda r: easy.version_key(r['tag_name']))

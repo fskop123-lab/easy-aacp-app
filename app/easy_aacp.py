@@ -201,6 +201,18 @@ def ask_github(url, fetch):
     return answer
 
 
+def all_releases(page, fetch):
+    """Every release behind this address, which ends in per_page=100: more than that GitHub does not give at a time, and most
+    of valinet's are test versions. 10 times is as far as GitHub goes."""
+    found = []
+    for number in range(1, 11):
+        more = ask_github(page + ('&page=%d' % number if number > 1 else ''), fetch)
+        found += [r for r in more if isinstance(r, dict) and r not in found]     # one that came out just now moves the others on
+        if len(more) < 100:
+            break
+    return found
+
+
 def trusted():
     """How to know that it is really GitHub. A Python on a Mac can come without any certificates: then those of macOS."""
     context = ssl.create_default_context()
@@ -463,10 +475,10 @@ def get_tagged(tag, log, progress=None, cache=None, fetch=fetch):
 def list_releases(fetch=fetch):
     """The official releases this app can install, newest first, as GitHub describes them."""
     try:
-        found = ask_github(RELEASES, fetch)
+        found = all_releases(RELEASES, fetch)
     except TROUBLE as exc:
         raise InstallError('The list of versions could not be loaded, it needs internet. %s.' % why(exc))
-    usable = [r for r in found if isinstance(r, dict) and re.fullmatch(r'v[0-9A-Za-z.\-]+', str(r.get('tag_name', '')))
+    usable = [r for r in found if re.fullmatch(r'v[0-9A-Za-z.\-]+', str(r.get('tag_name', '')))
               and version_key(r['tag_name']) >= OLDEST and fits(r['tag_name']) and not r.get('draft')
               and any(str(a.get('name', '')).endswith('-python.zip') for a in r.get('assets', []))]
     return sorted(usable, key=lambda r: version_key(r['tag_name']), reverse=True)
@@ -479,7 +491,7 @@ def recommended(releases):
 
 def stick_releases(fetch=fetch):
     """The releases worth a look for a USB stick, newest first: no test versions, nothing before usb_stick.NBT_TAG."""
-    return sorted((r for r in ask_github(RELEASES, fetch) if isinstance(r, dict) and not r.get('draft') and not r.get('prerelease')
+    return sorted((r for r in all_releases(RELEASES, fetch) if not r.get('draft') and not r.get('prerelease')
                    and re.fullmatch(r'v\d[0-9A-Za-z.\-]+', str(r.get('tag_name', '')))
                    and version_key(r['tag_name']) >= version_key(usb_stick.NBT_TAG)
                    and any(str(a.get('name', '')).endswith('-python.zip') for a in r.get('assets', []))),
@@ -601,7 +613,7 @@ def get_linked(link, log, progress=None, cache=None, fetch=fetch):
         if tag:
             release = ask_github(page + '/tags/' + urllib.parse.quote(tag), fetch)
         else:
-            usable = [r for r in ask_github(page + '?per_page=30', fetch) if isinstance(r, dict) and not r.get('draft')
+            usable = [r for r in all_releases(page + '?per_page=100', fetch) if not r.get('draft')
                       and any(re.fullmatch(PACKAGE, str(a.get('name', ''))) for a in r.get('assets', []))]
             if not usable:
                 raise InstallError('This project has no version for the NBT that this app can use.')

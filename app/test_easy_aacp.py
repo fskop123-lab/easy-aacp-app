@@ -257,6 +257,36 @@ BOOT_NEW = BOOT_OLD + 'test -e $P/hud-6wa-eta && HM=1\n'
 quiet = lambda text: None
 
 
+def test_many_releases():
+    """GitHub gives at most 100 releases at a time, and most of valinet's are test versions: the ones to take can be further down."""
+    def release(tag, test=False):
+        return {'tag_name': tag, 'prerelease': test, 'published_at': tag[1:11].replace('.', '-') + 'T%s' % tag[12:15],
+                'assets': [{'name': 'NBT-%s-python.zip' % tag}]}
+    newest, cable = release('v2027.01.02.300-aaaa1111'), release('v2026.12.14.48-be19f03d')
+    everything = [release('v2027.01.%02d.%d-bbbb2222' % (3 + (249 - i) // 25, 550 - i), True) for i in range(250)] + [newest, cable]
+    asked = []
+
+    def fetch(url, progress=None, part=None):
+        asked.append(url)
+        if url == easy.LATEST:
+            return json.dumps(newest).encode()
+        if '/releases?' in url:
+            told = dict(p.split('=') for p in url.split('?')[1].split('&'))
+            size, page = int(told['per_page']), int(told.get('page', 1))
+            return json.dumps(everything[size * (page - 1):size * page]).encode()
+        raise urllib.error.URLError('no more is needed')
+
+    check([r['tag_name'] for r in easy.stick_releases(fetch)] == [newest['tag_name']], 'many releases: the stick gets the newest normal one')
+    check([r['tag_name'] for r in easy.list_releases(fetch)] == [cable['tag_name']], 'many releases: the cable still finds its version')
+    del asked[:]
+    fails(lambda: easy.get_linked('https://github.com/valinet/nbt-aacp', quiet, cache=Path(tempfile.mkdtemp()), fetch=fetch), '')
+    check(newest['tag_name'] in asked[-1], 'many releases: a link to the project is not a test version by accident')
+    everything[:] = [cable]
+    del asked[:]
+    easy.list_releases(fetch)
+    check(len(asked) == 1, 'many releases: asked only once when there are few')
+
+
 def test_download():
     cache = Path(tempfile.mkdtemp(prefix='easy-cache-'))
     check(fails(lambda: easy.get_latest(quiet, cache=cache, fetch=offline), 'no internet'), 'download: offline and nothing here is explained')
@@ -651,6 +681,7 @@ if __name__ == '__main__':
     if '--real' in sys.argv:
         test_real(Path(sys.argv[sys.argv.index('--real') + 1]))
     else:
+        test_many_releases()
         releases = test_download()
         test_installer_known()
         test_internet()
