@@ -3,9 +3,23 @@
 A free app for Windows and Mac that makes it easy to add new things to the screen your BMW came with. It starts with Apple CarPlay and Android Auto,
 with just a USB stick. No new screen, no special cable.
 
-### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.exe)
+### [Download for Windows](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP.msi)
 
-One file, nothing to install. Windows shows a warning because the app is not signed: click *More info*, then *Run anyway*.
+For Windows 10 and 11, 64-bit. Tested on Windows 11.
+
+1. Double-click the downloaded file. Once is enough.
+2. Windows will most likely say "Windows protected your PC", because the app is not signed. Click **More info**, then **Run anyway**:
+
+   <img src="docs/images/windows-warning.png" width="700" alt="The Windows warning: first click More info, then Run anyway. The color can be another one on your PC">
+
+   A smaller window says "The publisher could not be verified"? Click **Run**.
+
+3. Wait a few seconds. The app opens by itself. Next time you find **Easy AACP** on your desktop and in the Start menu.
+
+No *Run anyway*, or something else on the screen? Do not change any setting of your PC, [send me a picture](#help). If Windows names a **virus**, do not
+open the file and [tell me](https://github.com/fskop123-lab/easy-aacp-app/issues). "Another program is being installed"? Click OK and wait.
+
+Have an older `Easy-AACP.exe` or an Easy-AACP folder on your PC? Delete it, and from now on open Easy AACP from the desktop.
 
 ### [Download for Mac](https://github.com/fskop123-lab/easy-aacp-app/releases/latest/download/Easy-AACP-mac.zip)
 
@@ -59,8 +73,8 @@ You need a USB stick of 32 GB or less, and a phone cable that carries data.
 ![The first page of the app: choose the screen in your car](docs/images/app.png)
 
 1. Open the app and click **Start** under NBT.
-2. Plug in the USB stick. Old files on it? Click **Format**: that wipes the whole stick, everything on it is deleted.
-3. Click **Make the stick**. Pull it out when the app says so.
+2. Plug in the USB stick and click **Make the stick**. If the stick has to be formatted, the app asks first: that deletes everything on it.
+3. Pull it out when the app says so.
 
 Do you use an AI agent such as Claude Code or Codex? It can make the stick for you. Tell it: *"Read
 https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/AI-AGENTS.md and make the stick for my BMW with me."*
@@ -143,6 +157,16 @@ or newer, which is still a test version.
 No. The app needs internet only while it makes the stick. It has no server and downloads directly from GitHub.
 
 Have an ENET cable anyway? Click **Use an ENET cable instead**. That needs SSH unlocked, and installs only up to version 2026.12.14.48.
+That is an old one, and after it a USB stick may not be able to update the car. Better take the USB stick.
+</details>
+
+<details>
+<summary>How do I update or remove the Windows app?</summary>
+
+Update: download it again and double-click it. The new one takes the place of the old one. Only an older `Easy-AACP.exe` or Easy-AACP folder from before
+1.0-beta9 stays: delete that yourself. Remove: Windows **Settings > Apps**, look for Easy AACP,
+then **Uninstall**. That removes the app from your computer, not CarPlay from your car. What it downloaded for your car stays in
+`%LOCALAPPDATA%\easy-aacp`: you can delete that folder.
 </details>
 
 <details>
