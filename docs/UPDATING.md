@@ -129,11 +129,16 @@ Looked at on 25 December 2026: **none is offered yet.**
 
 1. Set `VERSION` in `app/easy_aacp.py`, update `RELEASE_NOTES.md`, and `TESTED` with the same lines in
    `README.md` (a test compares them).
-2. Push. The **windows-app** action tests and builds. On Windows it also installs `Easy-AACP.msi`, starts it, puts a second build over it and
-   uninstalls it.
-3. Actions > windows-app > Run workflow, with **draft** on. It makes a draft release with the Windows app, the Mac app, the Python version and
-   `SHA256SUMS.txt`. Nobody else sees a draft.
-4. Scan that very `Easy-AACP.msi` with Microsoft Defender, and again some hours later ([AGENTS.md](../AGENTS.md)).
-5. Read the draft, then **Publish**. Leave "Set as a pre-release" **off**, also for a beta: the download button of the front page
-   points to the latest release, and GitHub leaves pre-releases out of that.
-6. The app tells people who have an older version that there is a new one. They download it and double-click it: it takes the place of the old one.
+2. Push it to a branch first, not to main. The **windows-app** action tests and builds. On Windows it also installs `Easy-AACP.msi`, starts it, puts a
+   second build over it and uninstalls it. All jobs have to pass. Note the number of that run, from its address.
+3. Bring it to main. **Does a download button of `README.md` name another file than the latest release has?** Then everything but `README.md`: the
+   button would be dead until step 6.
+4. Actions > windows-app > Run workflow, on main, with **draft** on and the number of the run in **from_run**. It makes a draft release with the
+   files that were tested there: the Windows app, the Mac app, the Python version and `SHA256SUMS.txt`. Nobody else sees a draft.
+5. Scan that very `Easy-AACP.msi` with Microsoft Defender, and again some hours later ([AGENTS.md](../AGENTS.md)). Download it once with a
+   browser on a Windows PC and open it, like everybody will: does `README.md` say what really comes up?
+6. Read the draft, then **Publish**. Leave "Set as a pre-release" **off**, also for a beta: the download button of the front page
+   points to the latest release, and GitHub leaves pre-releases out of that. Was `README.md` left out in step 3? Push it to main now, right away,
+   and click both download buttons.
+7. The app tells people who have an older version that there is a new one. They download it and double-click it. It takes the place of one that
+   came as an `.msi` (1.0-beta9 or later). An older `.exe` or folder stays: the release notes ask people to delete it.

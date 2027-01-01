@@ -24,7 +24,7 @@ may promise one. The app has none of the software in it: it downloads releases. 
 | `tools/same_stick.py` | Not part of the app: does a new installer of valinet's make the same stick as our copy |
 | `tools/old_version_stick.py` | Not part of the app: a stick for cars with a version from before 2026.12.24 |
 | `app/build_windows.ps1`, `build_msi.py` | Building the Windows app, `Easy-AACP.msi`: what is in it, and how it installs |
-| `app/windows_start.py` | What the shortcuts of the installed Windows app open. Also closes an open app before an update |
+| `app/windows_start.py` | What the shortcuts of the installed Windows app open. Lets only one be open, and closes it before an update |
 | `app/test_msi.ps1` | Installs the finished `.msi`, starts the app, takes a picture, uninstalls it, looks for anything left |
 | `app/build_mac.sh`, `easy_aacp_mac.spec`, `easy.ico` | Building the Mac app, and the icon of both |
 | `RELEASE_NOTES.md` | Text of the next release |

@@ -58,6 +58,10 @@ try {
     "After $i seconds: '$($app.MainWindowTitle)'"
     Start-Sleep 3
     Save-Window $app.MainWindowHandle $Picture
+    $again = Start-Process $link.TargetPath -ArgumentList $link.Arguments -WorkingDirectory $link.WorkingDirectory -PassThru
+    if (-not $again.WaitForExit(20000)) { $again | Stop-Process; throw 'Opened twice, it has two windows' }
+    if ($app.HasExited) { throw 'Opened twice, the first one went away' }
+    'Opened a second time: the first window stays the only one'
     [void]$app.CloseMainWindow()
     if (-not $app.WaitForExit(10000)) { $app | Stop-Process; throw 'The app did not close' }
     if (@(Get-ChildItem $folder -Recurse -File).Count -ne $installed) { throw 'The app left files in its own folder' }

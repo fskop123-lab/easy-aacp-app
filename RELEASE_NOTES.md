@@ -1,6 +1,9 @@
 **Apple CarPlay and Android Auto on the BMW NBT screen (iDrive 4), with a USB stick.** An unofficial, free app for Windows and Mac. It downloads the
 software of [valinet](https://github.com/valinet/nbt-aacp). The software in the car is the work of valinet and contributors.
 
+**Which file? Windows: Easy-AACP.msi. Mac: Easy-AACP-mac.zip.** You do not need the others. `Easy-AACP-python.zip` is the same app for people who
+have Python.
+
 ## Beta: read this first
 
 - **It changes your head unit, at your own risk.** In the worst case the screen stops working.
@@ -14,7 +17,10 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 - **One file again for Windows.** Download **Easy-AACP.msi** and double-click it. There is no zip to extract any more. Windows puts the app in its place
   and it opens by itself. After that you find it on your desktop and in the Start menu.
-- **Easy to update and to remove.** A newer version takes the place of the old one. To remove the app: Windows Settings > Apps.
+- **Have an older Easy-AACP.exe or an Easy-AACP folder on your PC? Delete it.** It does not go away by itself. From now on open Easy AACP from the
+  desktop.
+- **Easy to update and to remove.** From this version on, a newer one takes the place of the old one. To remove the app: Windows Settings > Apps.
+- **Opened twice?** Then the window that is open already comes to the front. And it now opens in the middle of the screen, never under the taskbar.
 - **Built in another way.** Windows took beta 6 and beta 7 for a virus. This one has no .exe made by me: it uses the original, signed one of
   Python. A virus scanner may still warn, because the app is new and not signed. If Windows names a virus, do not open it and
   [tell me](https://github.com/fskop123-lab/easy-aacp-app/issues).
@@ -59,14 +65,16 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## You need
 
-- A Windows PC or a Mac with internet, only while the app makes the stick. No Python, no account
+- A PC with Windows 10 or 11 (64-bit, tested on Windows 11), or a Mac with macOS 11 or newer, with internet, only while the app makes the stick. No Python, no account
 - An empty **USB stick**, 32 GB or less
 - A USB cable for your phone that carries data
 
 ## Start
 
-1. **Windows:** download **Easy-AACP.msi** below and double-click it. After a few seconds the app opens. Windows may warn
-   because the app is not signed: More info > Run anyway. If it names a virus instead, do not open it and tell me.
+1. **Windows:** download **Easy-AACP.msi** below and double-click it, once. Windows will most likely say "Windows protected your PC", because
+   the app is not signed: click **More info**, then **Run anyway**
+   ([picture](https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/images/windows-warning.png)). After a few seconds the app opens.
+   No Run anyway, or something else? Do not change any setting, send me a picture. If it names a virus, do not open it and tell me.
    **Mac:** open **Easy-AACP-mac.zip**, double-click the app and click Done. Then System Settings > Privacy & Security > Open Anyway.
 2. Under **NBT** click **Start**, plug in the USB stick, then click **Make the stick**.
 3. In the car: park outside, engine running, wait until iDrive is up, stick in. **Settings > Software update > Update software.** An error

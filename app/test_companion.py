@@ -60,6 +60,8 @@ def test_app_versions():
     keys = [tuple(map(int, build_msi.numbers(v).split('.'))) for v in ('1.0-beta8', '1.0-beta9', '1.0-beta10', '1.0', '1.0.1-beta1', '1.0.1', '1.1-beta1', '2.0')]
     check(keys == sorted(set(keys)) and build_msi.numbers(build_msi.version()), 'windows: the versions are in order for Windows too')
     check(build_msi.APP_ID == easy.APP_ID, 'windows: the shortcuts and the window have the same id')
+    start = (Path(easy.__file__).parent / 'windows_start.py').read_text(encoding='utf-8')       # it runs on Windows only
+    check("STILL_OPEN = r'%s'" % build_msi.STILL_OPEN in start, 'windows: the installer looks where the app says that it is still open')
 
     def page(*tags, **more):
         return lambda url, *a: json.dumps([dict({'tag_name': t}, **more) for t in tags]).encode()
@@ -500,7 +502,8 @@ def test_texts():
     front = (root / 'README.md').read_text(encoding='utf-8')
     table = re.findall(r'^\| (.+) \| (%s) \|$' % '|'.join(map(re.escape, easy.TESTED_WORDS.values())), front, re.M)
     check(table == [(what, easy.TESTED_WORDS[state]) for what, state in easy.TESTED], 'texts: "What is tested" is the same on the front page')
-    check('/releases/latest/download/Easy-AACP.msi' in front and '## Help' in front, 'texts: what the app and people look for is there')
+    # .exe: the front page follows only when a release with the .msi is public (docs/UPDATING.md)
+    check(re.search(r'/releases/latest/download/Easy-AACP\.(msi|exe)\)', front) and '## Help' in front, 'texts: what the app and people look for is there')
     pages = [root / 'README.md', root / 'AGENTS.md', root / 'RELEASE_NOTES.md', *(root / 'docs').glob('*.md')]
     gone = []
     for page in pages:

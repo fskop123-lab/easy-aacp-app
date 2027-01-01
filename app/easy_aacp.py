@@ -149,7 +149,8 @@ def full_texts():
     for name in ('LICENSE', 'NOTICE.md', 'NOTICE-nbt-aacp.md'):
         found = [p for p in (Path(getattr(sys, '_MEIPASS', here)) / name, here / name, here.parent / name) if p.is_file()]
         texts.append(found[0].read_text(encoding='utf-8') if found else '%s: see %s/blob/main/%s' % (name, HOME, name))
-    for more in sorted((here.parent / 'licenses').glob('*')):
+    there = here.name == 'app' and (here.parent / 'pythonw.exe').is_file()      # not a folder of somebody else with this name
+    for more in sorted(p for p in (here.parent / 'licenses').glob('*') if there and p.is_file()):
         texts.append('%s\n%s\n%s' % ('=' * 60, more.stem, more.read_text(encoding='utf-8', errors='replace')))
     return '\n\n'.join(texts)
 
@@ -1518,6 +1519,27 @@ def own_button():
             pass
 
 
+def free_screen(window):
+    """Windows: (left, top, right, bottom) of its screen without the taskbar, and how much wider and higher the frame makes it."""
+    if sys.platform == 'win32':
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class Screen(ctypes.Structure):
+                _fields_ = [('size', wintypes.DWORD), ('all', wintypes.RECT), ('free', wintypes.RECT), ('flags', wintypes.DWORD)]
+            user, screen = ctypes.WinDLL('user32'), Screen(ctypes.sizeof(Screen))
+            user.GetParent.restype = user.MonitorFromWindow.restype = wintypes.HANDLE
+            user.GetParent.argtypes, user.MonitorFromWindow.argtypes = [wintypes.HANDLE], [wintypes.HANDLE, wintypes.DWORD]
+            user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Screen)]
+            if user.GetMonitorInfoW(user.MonitorFromWindow(user.GetParent(window.winfo_id()), 2), ctypes.byref(screen)):
+                edge = 2 * (user.GetSystemMetrics(32) + user.GetSystemMetrics(92))
+                return (screen.free.left, screen.free.top, screen.free.right, screen.free.bottom), edge, edge + user.GetSystemMetrics(4)
+        except Exception:
+            pass
+    return None
+
+
 def in_front(root):
     """Once over the other windows: opened by the installer, it would come up behind the browser."""
     root.attributes('-topmost', True)
@@ -2666,11 +2688,13 @@ class App:
         self.tk, self.ttk, self.files = tk, ttk, filedialog
         self.hosts, self.ports = hosts, ports
         self.events = queue.Queue()
-        self.busy = False
+        self.busy = self.closing = False
         self.live, self.live_shown, self.pace = None, 0, Pace()
         self.release = self.address = self.car = self.login = None
         sharp_text()
         self.root = root = tk.Tk()
+        if not MAC:
+            root.withdraw()         # until all of it is there: see show()
         root.title('%s %s' % (TITLE, VERSION))
         root.configure(background=UI['side'])
         dark_title(root)
@@ -2827,13 +2851,15 @@ class App:
         least_h = side.winfo_reqheight() + 7 * fonts['small'].metrics('linespace') + 4 * px(2) - lines
         least_w = side.winfo_reqwidth() + px(430)
         self.cable_size = least_w, least_h
-        root.geometry('%dx%d' % (max(least_w, min(px(1040), root.winfo_screenwidth() - px(80))),
-                                 max(least_h, min(px(600), root.winfo_screenheight() - px(80)))))
+        self.size = (max(least_w, min(px(1040), root.winfo_screenwidth() - px(80))),
+                     max(least_h, min(px(600), root.winfo_screenheight() - px(80))))
+        root.geometry('%dx%d' % self.size)
         root.protocol('WM_DELETE_WINDOW', self.close)
         if MAC:                             # Cmd+Q would end it without a question, also half way through
             root.createcommand('::tk::mac::Quit', lambda: self.root.grab_current() or self.close())
         self.sticking = UsbStick(self)
         self.show_home()
+        self.show()
         self.pump()
 
     # --- helpers; everything the worker thread says goes through the queue
@@ -3163,6 +3189,17 @@ class App:
         finally:                    # whatever went wrong in one of them: without this the window would hang for good
             self.next_pump = self.root.after(40, self.pump)
 
+    def show(self):
+        """For the first time, in the middle of the screen: Windows would put it anywhere, also half under the taskbar."""
+        root, screen = self.root, free_screen(self.root)
+        if screen:
+            (left, top, right, bottom), more_w, more_h = screen
+            wide, high = self.size
+            root.geometry('+%d+%d' % (left + max(0, right - left - wide - more_w) // 2, top + max(0, bottom - top - high - more_h) // 2))
+        if not MAC:
+            root.update_idletasks()
+            root.deiconify()
+
     # --- the other windows
     def popup(self, title):
         """A new window, hidden until place(). Escape closes it."""
@@ -3223,8 +3260,13 @@ class App:
         return bool(answer)
 
     def close(self):
-        if not self.busy or self.ask('Still working', 'Closing now stops it half way. Better wait until it is done.',
-                                     'Close anyway', careful=True):
+        if self.closing:            # asked already, and the installer of a newer version knocks again
+            return
+        self.closing = True
+        sure = not self.busy or self.ask('Still working', 'Closing now stops it half way. Better wait until it is done.',
+                                         'Close anyway', careful=True)
+        self.closing = False
+        if sure:
             self.root.after_cancel(self.next_pump)
             self.root.destroy()
 
@@ -3493,8 +3535,17 @@ class App:
         wide, high = min(wide, root.winfo_screenwidth()), min(high, root.winfo_screenheight() - self.px(80))
         root.minsize(wide, high)
         root.update_idletasks()
-        if root.winfo_width() < wide or root.winfo_height() < high:
-            root.geometry('%dx%d' % (max(wide, root.winfo_width()), max(high, root.winfo_height())))
+        seen = root.winfo_viewable()
+        now = (root.winfo_width(), root.winfo_height()) if seen else self.size      # not shown yet: Tk does not know it
+        if now[0] < wide or now[1] < high:
+            self.size = wide, high = max(wide, now[0]), max(high, now[1])
+            root.geometry('%dx%d' % self.size)
+            screen = seen and free_screen(root)
+            if screen:                      # larger than before: not out of the screen
+                (left, top, right, bottom), more_w, more_h = screen
+                x, y = min(root.winfo_x(), right - wide - more_w), min(root.winfo_y(), bottom - high - more_h)
+                if (x, y) != (root.winfo_x(), root.winfo_y()):
+                    root.geometry('+%d+%d' % (max(left, x), max(top, y)))
 
     def show_license(self):
         window, px = self.popup('License and credits'), self.px

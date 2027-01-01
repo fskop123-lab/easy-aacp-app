@@ -28,6 +28,7 @@ PYTHON = 'python%d%d' % sys.version_info[:2]
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
 MAKER = 'fskop123-lab'
 APP_ID = 'fskop123-lab.EasyAACP'         # the same as in easy_aacp.py (test_companion.py compares them)
+STILL_OPEN = r'Software\fskop123-lab\Easy AACP still open'      # the same as in windows_start.py (also compared)
 UPGRADE_CODE = '{E6928A7A-9331-464C-ABE3-FD23A4CED880}'      # never change it: by this Windows finds the version before
 PARTS = uuid.UUID('1170bef4-1d7e-42ce-aba7-916a7583feba')    # and this: the same file has the same component in every version
 
@@ -346,16 +347,23 @@ def pack(folder, target):
         ('MSIRESTARTMANAGERCONTROL', '0'), ('MSIDISABLERMRESTART', '1'), ('REBOOT', 'ReallySuppress'))
     # every other Easy AACP that is installed goes first, whatever its version: the one somebody opens is the one they want
     add('Upgrade', (UPGRADE_CODE, '0.0.0', None, None, 1 | 256, None, 'BEFORE'))
+    # Windows 10 and 11 call themselves 603 here, like 8.1. Without a 64-bit Windows the .msi does not open at all
     add('LaunchCondition', ('VersionNT >= 603', 'Easy AACP needs Windows 10 or 11.'))
+    # did somebody click Cancel while the app was working? windows_start.py --close says so there
+    add('RegLocator', ('S_StillOpen', 1, STILL_OPEN, 'Open', 2))
+    add('AppSearch', ('STILLOPEN', 'S_StillOpen'))
     add('CustomAction', ('Again', 51, 'REINSTALL', 'ALL'), ('Where', 51, 'ARPINSTALLLOCATION', '[INSTALLDIR]'),
         ('Close', 34 | 64, 'INSTALLDIR', '"[INSTALLDIR]pythonw.exe" %s --close' % start),
+        ('Stop', 19, None, 'Nothing was changed. Let Easy AACP finish first, close it, and then try again.'),
         ('Open', 18 | 64 | 128, keys['pythonw.exe'], start + ' --installed'))
     add('InstallExecuteSequence', ('FindRelatedProducts', None, 25), ('LaunchConditions', None, 100), ('ValidateProductID', None, 700),
         # the same file opened a second time puts everything back in place, and opens the app
         ('Again', 'Installed AND NOT REMOVE AND NOT REINSTALL', 750),
         ('CostInitialize', None, 800), ('FileCost', None, 900), ('CostFinalize', None, 1000), ('Where', 'NOT REMOVE', 1050),
-        # an open app closes by itself. Without this Windows asks about a program called "Python"
-        ('Close', '(BEFORE OR Installed) AND NOT UPGRADINGPRODUCTCODE AND UILevel > 2', 1350),
+        # an open app closes by itself. Without this Windows asks about a program called "Python". Also when none was installed
+        # a moment ago: somebody may have opened the .msi twice. Nothing there to run is no error (64)
+        ('Close', 'NOT UPGRADINGPRODUCTCODE AND UILevel > 2', 1350), ('AppSearch', 'NOT UPGRADINGPRODUCTCODE AND UILevel > 2', 1360),
+        ('Stop', 'STILLOPEN', 1370),
         ('InstallValidate', None, 1400), ('InstallInitialize', None, 1500), ('RemoveExistingProducts', None, 1510),
         ('ProcessComponents', None, 1600), ('UnpublishFeatures', None, 1800), ('RemoveRegistryValues', None, 2600),
         ('RemoveShortcuts', None, 3200), ('RemoveFiles', None, 3500), ('CreateFolders', None, 3700), ('InstallFiles', None, 4000),

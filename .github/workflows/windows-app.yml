@@ -38,7 +38,8 @@ jobs:
           python-version: '3.12'
 
       - name: Install paramiko
-        run: python -m pip install --quiet --only-binary=:all: "paramiko>=3.4,<4"
+        run: |
+          python -m pip install --quiet --only-binary=:all: "paramiko>=3.4,<4"
 
       - name: Tests (no car)
         shell: bash
