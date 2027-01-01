@@ -74,6 +74,7 @@ have Python.
 1. **Windows:** download **Easy-AACP.msi** below and double-click it, once. Windows will most likely say "Windows protected your PC", because
    the app is not signed: click **More info**, then **Run anyway**
    ([picture](https://github.com/fskop123-lab/easy-aacp-app/blob/main/docs/images/windows-warning.png)). After a few seconds the app opens.
+   A smaller window says "The publisher could not be verified"? Click **Run**.
    No Run anyway, or something else? Do not change any setting, send me a picture. If it names a virus, do not open it and tell me.
    **Mac:** open **Easy-AACP-mac.zip**, double-click the app and click Done. Then System Settings > Privacy & Security > Open Anyway.
 2. Under **NBT** click **Start**, plug in the USB stick, then click **Make the stick**.
