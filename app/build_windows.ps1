@@ -1,49 +1,37 @@
-# Build the Windows app: app\dist\Easy-AACP-windows.zip, a folder with Easy-AACP.exe and what it needs next to it.
-# Not one .exe that unpacks itself at every start: Microsoft Defender took two of those for a virus (beta 6 and 7).
-# The Easy AACP downloads the official release at runtime, so there is NO payload to bundle (unlike
-# build_windows.ps1). Needs a venv with pyinstaller + paramiko:
-#   python -m venv build\installer-venv; build\installer-venv\Scripts\python -m pip install pyinstaller "paramiko>=3.4,<4"
+# Build the Windows app: app\dist\Easy-AACP.msi, one file people double-click. Windows itself installs it, for this user only:
+# no questions, no administrator. Inside are Python's own signed pythonw.exe and our .py files, and no .exe of our own: Microsoft
+# Defender took the self-made ones for a virus (beta 6 and 7). What is in it and how it installs: build_msi.py.
+# The app downloads the official release at runtime, so there is NO payload to bundle. Needs Python 3.12 from python.org with paramiko:
+#   py -3.12 -m venv build\installer-venv; build\installer-venv\Scripts\python -m pip install "paramiko>=3.4,<4"
 param([string]$Python = "$PSScriptRoot\..\build\installer-venv\Scripts\python.exe")
 $ErrorActionPreference = 'Stop'
-Push-Location $PSScriptRoot
-try {
-    # what Windows shows under Properties > Details
-    $version = (Select-String -Path easy_aacp.py -Pattern "^VERSION = '([0-9A-Za-z.-]+)'").Matches[0].Groups[1].Value
-    $numbers = @([regex]::Matches($version, '\d+') | ForEach-Object { $_.Value }) + '0', '0', '0', '0'
-    New-Item -ItemType Directory -Force build | Out-Null
-    @"
-VSVersionInfo(
-  ffi=FixedFileInfo(filevers=($($numbers[0..3] -join ', ')), prodvers=($($numbers[0..3] -join ', '))),
-  kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('FileDescription', 'Easy AACP (unofficial)'),
-    StringStruct('CompanyName', 'fskop123-lab'), StringStruct('Comments', 'https://github.com/fskop123-lab/easy-aacp-app'),
-    StringStruct('ProductName', 'Easy AACP'), StringStruct('InternalName', 'Easy-AACP'),
-    StringStruct('FileVersion', '$version'), StringStruct('ProductVersion', '$version'),
-    StringStruct('OriginalFilename', 'Easy-AACP.exe'),
-    StringStruct('LegalCopyright', 'the NBT Android Auto contributors, PolyForm Noncommercial 1.0.0')])]),
-    VarFileInfo([VarStruct('Translation', [1033, 1200])])])
-"@ | Set-Content -Encoding ascii build\version.txt
-    # whoever gets the app gets the license and the notices with it (LICENSE, "Notices"): they are in the .exe
-    # so do the licenses of the libraries in it
-    $python_license = Join-Path (& $Python -c 'import sys; print(sys.base_prefix)') 'LICENSE.txt'
-    if (-not (Test-Path $python_license)) { throw 'The license of Python was not found' }
-    & $Python -m PyInstaller.utils.cliutils.makespec --onedir --noupx --windowed --name Easy-AACP `
-        --icon "$PSScriptRoot\easy.ico" --version-file "$PSScriptRoot\build\version.txt" `
-        --add-data "$PSScriptRoot\..\LICENSE;." --add-data "$PSScriptRoot\..\NOTICE.md;." --add-data "$PSScriptRoot\..\NOTICE-nbt-aacp.md;." `
-        --add-data "$python_license;python" --copy-metadata paramiko --copy-metadata bcrypt --copy-metadata pynacl --copy-metadata cffi `
-        --specpath build "$PSScriptRoot\easy_aacp.py"
-    if ($LASTEXITCODE -ne 0) { throw 'The spec file could not be made' }
-    # append_pkg=False: the app's code is a file of its own (Easy-AACP.pkg), not glued to the end of the .exe. Microsoft's label
-    # was milder then, but still there: the .exe alone, without any of our code, is flagged too (VirusTotal, 29 December 2026)
-    $spec = Get-Content -Raw build\Easy-AACP.spec
-    $split = $spec.Replace('exclude_binaries=True,', 'exclude_binaries=True, append_pkg=False,')
-    if ($split -eq $spec) { throw 'The spec file looks different: append_pkg could not be set' }
-    Set-Content -Encoding ascii build\Easy-AACP.spec $split
-    & $Python -m PyInstaller --noconfirm --clean --distpath dist --workpath build build\Easy-AACP.spec
-    if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
-    if (-not (Test-Path dist\Easy-AACP\Easy-AACP.pkg)) { throw 'Easy-AACP.pkg is missing' }
-    & $Python -c "import shutil; shutil.make_archive('dist/Easy-AACP-windows', 'zip', 'dist', 'Easy-AACP')"
-    if ($LASTEXITCODE -ne 0) { throw 'The zip could not be made' }
-    (Get-Item dist\Easy-AACP\Easy-AACP.exe).VersionInfo | Format-List FileDescription, FileVersion
-    Get-Item dist\Easy-AACP-windows.zip | Select-Object Name, Length
-} finally { Pop-Location }
+
+function Invoke-Step([string[]]$Words) {
+    & $Python -W ignore "$PSScriptRoot\build_msi.py" @Words
+    if ($LASTEXITCODE -ne 0) { throw "build_msi.py $($Words[0]) failed" }
+}
+
+$folder = "$PSScriptRoot\build\windows"
+$msi = "$PSScriptRoot\dist\Easy-AACP.msi"
+Invoke-Step 'stage', $folder
+
+# What comes from Python has to be exactly what the Python Software Foundation signed, and Microsoft for its runtime.
+# The four files of the libraries are not signed by anybody: build_msi.py compared those with the SHA-256 pip has for them.
+$programs = @(Get-ChildItem $folder -Recurse -File | Where-Object { $_.Extension -in '.exe', '.dll', '.pyd' })
+$python_files = @($programs | Where-Object { $_.DirectoryName -eq (Get-Item $folder).FullName })
+foreach ($file in $python_files) {
+    $signed = Get-AuthenticodeSignature -LiteralPath $file.FullName
+    $by = if ($file.Name -like 'vcruntime*') { 'O=Microsoft Corporation' } else { 'O=Python Software Foundation' }
+    if ($signed.Status -ne 'Valid' -or ($signed.SignerCertificate.Subject -split ', ') -notcontains $by) {
+        throw "$($file.Name) is not signed as it has to be: $($signed.Status), $($signed.SignerCertificate.Subject)"
+    }
+}
+$others = @($programs | Where-Object { $_.DirectoryName -ne (Get-Item $folder).FullName } | ForEach-Object Name | Sort-Object)
+$known = '_bcrypt.pyd', '_cffi_backend.cp312-win_amd64.pyd', '_rust.pyd', '_sodium.pyd'
+if (Compare-Object $others $known) { throw "Other programs than expected in the libraries: $others" }
+if (($programs | Where-Object Extension -eq '.exe').Name -ne 'pythonw.exe') { throw 'There is another .exe than pythonw.exe' }
+"Signatures: $($python_files.Count) files of Python are in order"
+
+Invoke-Step 'check', $folder
+Invoke-Step 'pack', $folder, $msi
+Get-FileHash $msi -Algorithm SHA256 | Select-Object Hash, @{ n = 'Length'; e = { (Get-Item $msi).Length } }

@@ -12,14 +12,17 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## New in this version
 
+- **One file again for Windows.** Download **Easy-AACP.msi** and double-click it. There is no zip to extract any more. Windows puts the app in its place
+  and it opens by itself. After that you find it on your desktop and in the Start menu.
+- **Easy to update and to remove.** A newer version takes the place of the old one. To remove the app: Windows Settings > Apps.
+- **Built in another way.** Windows took beta 6 and beta 7 for a virus. This one has no .exe made by me: it uses the original, signed one of
+  Python. A virus scanner may still warn, because the app is new and not signed. If Windows names a virus, do not open it and
+  [tell me](https://github.com/fskop123-lab/easy-aacp-app/issues).
+
+## New in beta 8
+
 - **"No safe connection to GitHub" is fixed.** On some Windows PCs the app stopped with that, though the internet worked: Windows did not have
   the certificate GitHub uses yet. Now the app brings it along, and asks Windows itself when that is not enough. The message also says what is wrong, such as a wrong date.
-- **The Windows app is now a folder in a zip.** Windows took beta 6 and beta 7 for a virus. Those were one file that unpacked itself at every
-  start, which some harmful programs do too.
-- **Some virus scanners may still warn.** On VirusTotal 2 of 70 scanners flagged a test build made the same way, Microsoft was one of them.
-  That build's .exe had none of this app's code in it: the app is new and not signed. If Windows names a virus, leave it closed and
-  [tell me](https://github.com/fskop123-lab/easy-aacp-app/issues). **Easy-AACP-python.zip** below is the same app without an .exe, for people
-  who have Python.
 - **Formatting is one click less to find:** does the stick have to be formatted? Then the big button does it all. It shows how much is on
   the stick, asks, formats it and makes it. The download comes first, so nothing is deleted when the internet does not work.
 - **Your file names stay yours:** the helper for AI agents (`stick.py`) told the agent the first 10 file names on the stick. Now it only
@@ -62,7 +65,7 @@ software of [valinet](https://github.com/valinet/nbt-aacp). The software in the 
 
 ## Start
 
-1. Download **Easy-AACP-windows.zip** below, right-click it, choose **Extract All**, and open **Easy-AACP** in the new folder. Windows warns
+1. **Windows:** download **Easy-AACP.msi** below and double-click it. After a few seconds the app opens. Windows may warn
    because the app is not signed: More info > Run anyway. If it names a virus instead, do not open it and tell me.
    **Mac:** open **Easy-AACP-mac.zip**, double-click the app and click Done. Then System Settings > Privacy & Security > Open Anyway.
 2. Under **NBT** click **Start**, plug in the USB stick, then click **Make the stick**.

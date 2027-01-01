@@ -50,8 +50,9 @@ from windows_https import Answer
 
 MAC = sys.platform == 'darwin'
 TITLE = 'Easy AACP'
-VERSION = '1.0-beta8'                  # of this app; a release of it has the tag v<VERSION>
+VERSION = '1.0-beta9'                  # of this app; a release of it has the tag v<VERSION>
 HOME = 'https://github.com/fskop123-lab/easy-aacp-app'
+APP_ID = 'fskop123-lab.EasyAACP'        # by this Windows knows its taskbar button and its shortcuts
 APP_RELEASES = 'https://api.github.com/repos/fskop123-lab/easy-aacp-app/releases?per_page=30'
 STOP_FILE = 'disable_aacp.txt'         # valinet's loader is meant to start nothing when a stick has it: not one to install with
 LONG = 180                             # seconds: both waits at a restart are about 2 minutes, then it is worth a word
@@ -142,11 +143,14 @@ LICENSE = ('Free for noncommercial use, under the PolyForm Noncommercial License
 
 
 def full_texts():
-    """LICENSE and NOTICE.md: packed into the .exe, next to this file in the Python version, one folder up in the repository."""
+    """LICENSE and the notices: inside the Mac app, next to this file in the Python version, one folder up in the repository
+    and in the Windows app. That one has the licenses of Python and the libraries next to them."""
     here, texts = Path(__file__).resolve().parent, []
     for name in ('LICENSE', 'NOTICE.md', 'NOTICE-nbt-aacp.md'):
         found = [p for p in (Path(getattr(sys, '_MEIPASS', here)) / name, here / name, here.parent / name) if p.is_file()]
         texts.append(found[0].read_text(encoding='utf-8') if found else '%s: see %s/blob/main/%s' % (name, HOME, name))
+    for more in sorted((here.parent / 'licenses').glob('*')):
+        texts.append('%s\n%s\n%s' % ('=' * 60, more.stem, more.read_text(encoding='utf-8', errors='replace')))
     return '\n\n'.join(texts)
 
 
@@ -1495,13 +1499,30 @@ def dark_title(window):
 
 
 def app_icon(root):
-    """Windows: the app's own icon, from the .exe or from easy.ico next to this file."""
+    """Windows: the app's own icon, from easy.ico next to this file."""
     if sys.platform == 'win32':
         try:
-            root.iconbitmap(default=sys.executable if getattr(sys, 'frozen', False) else
-                            str(Path(__file__).with_name('easy.ico')))
+            root.iconbitmap(default=str(Path(__file__).with_name('easy.ico')))
         except Exception:
             pass
+
+
+def own_button():
+    """Windows: a taskbar button of its own, with the name and the icon of the app, not one together with other Python programs.
+    The shortcuts of the installed app have the same id (build_msi.py). Before the first window."""
+    if sys.platform == 'win32':
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+        except Exception:
+            pass
+
+
+def in_front(root):
+    """Once over the other windows: opened by the installer, it would come up behind the browser."""
+    root.attributes('-topmost', True)
+    root.after(400, lambda: root.attributes('-topmost', False))
+    root.focus_force()
 
 
 def call_back(window):
@@ -2901,7 +2922,7 @@ class App:
         self.help.grid()
 
     def unexpected(self, *what):
-        """An error nobody thought of, in something the window did: without this it would go unseen in the .exe."""
+        """An error nobody thought of, in something the window did: without this nobody would see it."""
         text = ''.join(traceback.format_exception(*what)).strip()
         if text in self.faults:                 # the same one again and again, from the clock of the window
             return
@@ -3486,7 +3507,7 @@ class App:
         self.place(window)
 
     def show_texts(self):
-        """LICENSE and NOTICE.md, which are in the .exe."""
+        """The license and the notices, which come with the app."""
         window, px = self.popup('License and notices'), self.px
         window.columnconfigure(0, weight=1)
         page = self.tk.Text(window, width=100, height=26, wrap='word', font=self.fonts['log'], relief='flat', borderwidth=0,
@@ -3763,7 +3784,11 @@ class App:
 def main():
     if engine.paramiko is None:
         sys.exit(engine.tr('no_paramiko'))
-    App().root.mainloop()
+    own_button()
+    app = App()
+    if '--installed' in sys.argv:       # the installer of the Windows app has just finished
+        in_front(app.root)
+    app.root.mainloop()
 
 
 if __name__ == '__main__':

@@ -129,9 +129,11 @@ Looked at on 25 December 2026: **none is offered yet.**
 
 1. Set `VERSION` in `app/easy_aacp.py`, update `RELEASE_NOTES.md`, and `TESTED` with the same lines in
    `README.md` (a test compares them).
-2. Push. The **windows-app** action tests, builds and starts the app on Windows.
-3. Actions > windows-app > Run workflow, with **draft** on. It makes a draft release with the Windows app, the Python version and
+2. Push. The **windows-app** action tests and builds. On Windows it also installs `Easy-AACP.msi`, starts it, puts a second build over it and
+   uninstalls it.
+3. Actions > windows-app > Run workflow, with **draft** on. It makes a draft release with the Windows app, the Mac app, the Python version and
    `SHA256SUMS.txt`. Nobody else sees a draft.
-4. Read the draft, then **Publish**. Leave "Set as a pre-release" **off**, also for a beta: the download button of the front page
+4. Scan that very `Easy-AACP.msi` with Microsoft Defender, and again some hours later ([AGENTS.md](../AGENTS.md)).
+5. Read the draft, then **Publish**. Leave "Set as a pre-release" **off**, also for a beta: the download button of the front page
    points to the latest release, and GitHub leaves pre-releases out of that.
-5. The app tells people who have an older version that there is a new one.
+6. The app tells people who have an older version that there is a new one. They download it and double-click it: it takes the place of the old one.

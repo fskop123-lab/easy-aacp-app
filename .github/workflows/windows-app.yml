@@ -1,8 +1,8 @@
-# Build the unofficial Easy AACP (app/easy_aacp.py) as a Windows .exe, a Mac app and a cross-platform Python zip,
-# and upload them as artifacts you can download from the run. Pure Python (PyInstaller + paramiko): no QNX toolchain
+# Build the unofficial Easy AACP (app/easy_aacp.py) as one Windows file (.msi), a Mac app and a cross-platform Python zip,
+# and upload them as artifacts you can download from the run. Pure Python and paramiko: no QNX toolchain
 # and no secrets, so it needs nothing set up. It does NOT build the car software: the Easy AACP
 # downloads valinet's official release itself at runtime.
-# Started by hand with "draft" on, it also makes a DRAFT release with the .exe, for the tag v<VERSION of easy_aacp.py>:
+# Started by hand with "draft" on, it also makes a DRAFT release with these files, for the tag v<VERSION of easy_aacp.py>:
 # nobody else sees it, and there is no tag, until the owner publishes it.
 name: windows-app
 
@@ -37,8 +37,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install paramiko and PyInstaller
-        run: python -m pip install --quiet pyinstaller==6.22.3 "paramiko>=3.4,<4"
+      - name: Install paramiko
+        run: python -m pip install --quiet --only-binary=:all: "paramiko>=3.4,<4"
 
       - name: Tests (no car)
         shell: bash
@@ -81,25 +81,14 @@ jobs:
         shell: pwsh
         run: ./app/build_windows.ps1 -Python (Get-Command python).Source
 
-      # the finished app, out of its zip as somebody gets it: does it start, and what does it look like on Windows?
-      - name: Start the .exe
+      # as somebody gets it: install, open it from the Start menu, a newer build over it, uninstall. What does it look like on Windows?
+      - name: Install it, start it, uninstall it
         shell: pwsh
+        timeout-minutes: 10
         run: |
-          Expand-Archive app/dist/Easy-AACP-windows.zip out
-          $app = Start-Process out/Easy-AACP/Easy-AACP.exe -PassThru
-          $log = "$env:LOCALAPPDATA\easy-aacp\session.log"
-          foreach ($i in 1..60) { Start-Sleep 1; if ((Test-Path $log) -and (Get-Process Easy-AACP -EA 0 | Where-Object MainWindowTitle)) { break } }
-          Start-Sleep 3
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
-          $picture.Save("$PWD\on-windows.png")
-          $open = Get-Process Easy-AACP -EA 0 | Where-Object MainWindowTitle
-          "After $i seconds: '$($open.MainWindowTitle)'"
-          if (-not $open) { throw 'The .exe did not open its window' }
-          Get-Content $log
-          Get-Process Easy-AACP | Stop-Process
+          python -W ignore app/build_msi.py pack app/build/windows second/Easy-AACP.msi
+          if ($LASTEXITCODE) { throw 'No second build' }
+          ./app/test_msi.ps1 -Msi "$PWD/app/dist/Easy-AACP.msi" -Second "$PWD/second/Easy-AACP.msi" -Picture "$PWD/on-windows.png"
 
       - name: Upload the picture
         if: always()
@@ -109,11 +98,11 @@ jobs:
           path: on-windows.png
           if-no-files-found: ignore
 
-      # archive: false: the zip itself, not another zip around it. For testing; people get it from the release page
+      # archive: false: the file itself, no zip around it. For testing; people get it from the release page
       - name: Upload the Windows app
         uses: actions/upload-artifact@v7
         with:
-          path: app/dist/Easy-AACP-windows.zip
+          path: app/dist/Easy-AACP.msi
           archive: false
           if-no-files-found: error
 
@@ -268,14 +257,14 @@ jobs:
             gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$2"
             echo "${digest#sha256:}  $2" | sha256sum -c
           }
-          get '^Easy-AACP-windows.zip$' out/Easy-AACP-windows.zip
+          get '^Easy-AACP.msi$' out/Easy-AACP.msi
           get '^Easy-AACP-mac.zip$' out/Easy-AACP-mac.zip
           get '^Easy-AACP-python-' python/outer.zip
           unzip -q python/outer.zip Easy-AACP-python.zip -d out
-          unzip -l out/Easy-AACP-windows.zip | grep -q 'Easy-AACP/Easy-AACP.exe$'
+          [ "$(head -c 8 out/Easy-AACP.msi | od -An -tx1 | tr -d ' \n')" = d0cf11e0a1b11ae1 ]        # an .msi, not a zip around it
           unzip -l out/Easy-AACP-mac.zip | grep -q 'Easy-AACP.app/Contents/MacOS/Easy-AACP$'
           unzip -l out/Easy-AACP-python.zip | grep -q 'Easy-AACP-python/stick.py$'
-          (cd out && sha256sum Easy-AACP-windows.zip Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd out && sha256sum Easy-AACP.msi Easy-AACP-mac.zip Easy-AACP-python.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # not marked as a pre-release, though it is a beta: GitHub leaves those out of releases/latest, where the
           # download buttons of the front page point
           # start this from main: GitHub refuses a release of a commit with other workflow files than main has

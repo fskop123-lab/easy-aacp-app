@@ -100,6 +100,6 @@ Order if this starts: more choices in our own page, then an own small page, and 
 |---|---|
 | Update valinet's installer automatically | It is what writes to the car. A person reads it first. The daily check only reports |
 | Releases of other people in the list | None passed the review yet: [UPDATING.md](UPDATING.md#releases-of-other-people). Who wants one pastes its link, and the app asks first |
-| Include the car software in the `.exe` | Bigger, sooner out of date, and more license duties. Downloading at the click with a SHA-256 check is cleaner |
+| Include the car software in the app | Bigger, sooner out of date, and more license duties. Downloading at the click with a SHA-256 check is cleaner |
 | A paid certificate against the Windows warning | About 10 US dollars a month, for private persons only in the USA and Canada, and the warning stays at first. Free signing for open source (SignPath) does not accept the PolyForm license |
 | Turn on the coding for the owner | Other tools do that, and it touches other units of the car |

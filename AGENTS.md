@@ -23,7 +23,10 @@ may promise one. The app has none of the software in it: it downloads releases. 
 | `app/test_*.py` | Tests, all without a car |
 | `tools/same_stick.py` | Not part of the app: does a new installer of valinet's make the same stick as our copy |
 | `tools/old_version_stick.py` | Not part of the app: a stick for cars with a version from before 2026.12.24 |
-| `app/build_windows.ps1`, `build_mac.sh`, `easy_aacp_mac.spec`, `easy.ico` | Building the app |
+| `app/build_windows.ps1`, `build_msi.py` | Building the Windows app, `Easy-AACP.msi`: what is in it, and how it installs |
+| `app/windows_start.py` | What the shortcuts of the installed Windows app open. Also closes an open app before an update |
+| `app/test_msi.ps1` | Installs the finished `.msi`, starts the app, takes a picture, uninstalls it, looks for anything left |
+| `app/build_mac.sh`, `easy_aacp_mac.spec`, `easy.ico` | Building the Mac app, and the icon of both |
 | `RELEASE_NOTES.md` | Text of the next release |
 | `.github/workflows/windows-app.yml` | Tests on Windows and two Macs, Windows app, Mac app, draft release |
 | `.github/workflows/upstream-watch.yml` | Daily look at valinet's releases |
@@ -62,6 +65,9 @@ may promise one. The app has none of the software in it: it downloads releases. 
   chooses another project by itself.
 - Buttons that change the car are not blocked for people who know what they do. They explain and ask.
 - Colors in `UI`, sizes through `px()` (sharp at 100 to 200 %), and the window must fit 1366 x 768.
+- The Windows app is one `.msi`, for the user only: no administrator, no questions, and it opens the app at the end. In it are Python's own signed
+  `pythonw.exe` and our `.py` files. **No `.exe` of our own**, also not with PyInstaller: Defender took those for a virus. `UPGRADE_CODE` in
+  `build_msi.py` stays the same for ever, or an update would install a second app next to the first.
 - Texts for people without technical knowledge: short, the important word in bold, no jargon, no "simply".
 
 ## Working on it
@@ -83,7 +89,8 @@ python test_window.py      the real window, clicked through. On Linux: xvfb-run 
 2. Changed the window? Look at it, at 100 % and at 150 %.
 3. Changed what the app can do? Then `README.md`, `RELEASE_NOTES.md` too.
 4. Small commits that say what changes for the user. Read the whole diff once for personal data before anything goes out.
-5. A release: scan the finished `Easy-AACP-windows.zip`, that very file, with Microsoft Defender switched on, and again some hours later,
+5. Changed how the Windows app is built? `app\build_windows.ps1`, then `app\test_msi.ps1`. It needs Python 3.12: later ones cannot write an `.msi`.
+6. A release: scan the finished `Easy-AACP.msi`, that very file, with Microsoft Defender switched on, and again some hours later,
    before it goes public. 1.0-beta7 was clean at first and called a virus an hour later. Do not build one self-unpacking `.exe` again. Never ask anybody to switch their virus scanner off.
 
 ## Words

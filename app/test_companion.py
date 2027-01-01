@@ -56,6 +56,10 @@ def test_app_versions():
     keys = [easy.app_key(v) for v in ('1.0-beta1', '1.0-beta2', '1.0-beta10', '1.0', '1.0.1', '1.1-beta1', '1.1', '2.0')]
     check(None not in keys and keys == sorted(keys) and easy.app_key('nonsense') is None, 'app: versions in order')
     check(easy.app_key(easy.VERSION) is not None, 'app: its own version is one of them')
+    import build_msi
+    keys = [tuple(map(int, build_msi.numbers(v).split('.'))) for v in ('1.0-beta8', '1.0-beta9', '1.0-beta10', '1.0', '1.0.1-beta1', '1.0.1', '1.1-beta1', '2.0')]
+    check(keys == sorted(set(keys)) and build_msi.numbers(build_msi.version()), 'windows: the versions are in order for Windows too')
+    check(build_msi.APP_ID == easy.APP_ID, 'windows: the shortcuts and the window have the same id')
 
     def page(*tags, **more):
         return lambda url, *a: json.dumps([dict({'tag_name': t}, **more) for t in tags]).encode()
@@ -496,7 +500,7 @@ def test_texts():
     front = (root / 'README.md').read_text(encoding='utf-8')
     table = re.findall(r'^\| (.+) \| (%s) \|$' % '|'.join(map(re.escape, easy.TESTED_WORDS.values())), front, re.M)
     check(table == [(what, easy.TESTED_WORDS[state]) for what, state in easy.TESTED], 'texts: "What is tested" is the same on the front page')
-    check('/releases/latest/download/Easy-AACP-windows.zip' in front and '## Help' in front, 'texts: what the app and people look for is there')
+    check('/releases/latest/download/Easy-AACP.msi' in front and '## Help' in front, 'texts: what the app and people look for is there')
     pages = [root / 'README.md', root / 'AGENTS.md', root / 'RELEASE_NOTES.md', *(root / 'docs').glob('*.md')]
     gone = []
     for page in pages:

@@ -25,6 +25,6 @@ Not included here, and not offered in this version of the app ("coming soon"). T
 ## In the Windows app
 
 Python, Tcl/Tk and paramiko (LGPL-2.1, <https://www.paramiko.org/>) with cryptography, bcrypt, PyNaCl and cffi
-(Apache-2.0/BSD/MIT), packed with PyInstaller (GPL-2.0 with bootloader exception). Their license texts are inside the .exe.
+(Apache-2.0/BSD/MIT). Their license texts are in the folder `licenses` of the app, and under "License and credits" in its window.
 
 BMW, iDrive, Apple CarPlay and Android Auto are trademarks of their owners, who have nothing to do with this project.
